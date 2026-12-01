@@ -4,16 +4,20 @@ import { ArrowRight, Briefcase, Building2, Clock, MapPin, Search } from 'lucide-
 import {
   getSupabaseClient,
   isSupabaseConfigured,
+  PUBLIC_DEMO_COMPANY,
   PUBLIC_DEMO_JOBS,
   useI18n,
+  type Company,
   type Job,
 } from '@smarthr/shared';
 
 export const JobBoardPage: React.FC = () => {
   const { t } = useI18n();
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string>('ALL');
   const [selectedDept, setSelectedDept] = useState<string>('ALL');
 
   useEffect(() => {
@@ -23,25 +27,33 @@ export const JobBoardPage: React.FC = () => {
       const supabase = getSupabaseClient();
       if (!supabase) {
         if (mounted) {
+          setCompanies([PUBLIC_DEMO_COMPANY]);
           setJobs(PUBLIC_DEMO_JOBS);
           setLoading(false);
         }
         return;
       }
 
-      const { data, error } = await supabase
-        .from('jobs')
-        .select('*, companies(id, name, slug, industry)')
-        .eq('is_active', true)
-        .order('created_at', { ascending: false });
+      const [jobsRes, compRes] = await Promise.all([
+        supabase
+          .from('jobs')
+          .select('*, companies(id, name, slug, industry)')
+          .eq('is_active', true)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('companies')
+          .select('id, name, slug, industry, website, created_at')
+          .order('created_at', { ascending: false }),
+      ]);
 
       if (mounted) {
-        if (error) {
-          console.error('Failed to fetch jobs:', error);
+        if (jobsRes.error) {
+          console.error('Failed to fetch jobs:', jobsRes.error);
           setJobs([]);
         } else {
-          setJobs((data as Job[]) || []);
+          setJobs((jobsRes.data as Job[]) || []);
         }
+        setCompanies((compRes.data as Company[]) || []);
         setLoading(false);
       }
     }
@@ -56,9 +68,18 @@ export const JobBoardPage: React.FC = () => {
     return ['ALL', ...Array.from(set)];
   }, [jobs]);
 
+  const activeCompanies = useMemo(() => {
+    const counts = new Map<string, number>();
+    jobs.forEach((j) => counts.set(j.company_id, (counts.get(j.company_id) || 0) + 1));
+    return companies
+      .filter((c) => (counts.get(c.id) || 0) > 0)
+      .map((c) => ({ ...c, count: counts.get(c.id) || 0 }));
+  }, [companies, jobs]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return jobs.filter((job) => {
+      if (selectedCompanyId !== 'ALL' && job.company_id !== selectedCompanyId) return false;
       if (selectedDept !== 'ALL' && job.department !== selectedDept) return false;
       if (!q) return true;
       return (
@@ -68,7 +89,7 @@ export const JobBoardPage: React.FC = () => {
         (job.companies?.name || '').toLowerCase().includes(q)
       );
     });
-  }, [jobs, query, selectedDept]);
+  }, [jobs, query, selectedCompanyId, selectedDept]);
 
   return (
     <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-8 text-start">
@@ -97,41 +118,78 @@ export const JobBoardPage: React.FC = () => {
         </p>
       </div>
 
-      {/* Search & Department Filter */}
-      <div className="hr-card p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
-        <div className="relative flex-1 min-w-0">
-          <Search
-            className="w-4 h-4 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none"
-            style={{ color: 'var(--text-muted)' }}
-          />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.web.searchJobsPlaceholder}
-            className="hr-input w-full ps-10 pe-4 py-2.5 text-sm text-start"
-          />
+      {/* Search, Companies & Department Filter */}
+      <div className="hr-card p-4 space-y-3">
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+          <div className="relative flex-1 min-w-0">
+            <Search
+              className="w-4 h-4 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none"
+              style={{ color: 'var(--text-muted)' }}
+            />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t.web.searchJobsPlaceholder}
+              className="hr-input w-full ps-10 pe-4 py-2.5 text-sm text-start"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {departments.map((dept) => {
+              const active = selectedDept === dept;
+              return (
+                <button
+                  key={dept}
+                  type="button"
+                  onClick={() => setSelectedDept(dept)}
+                  className="px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  style={{
+                    backgroundColor: active ? 'var(--brand-primary)' : 'var(--bg-app)',
+                    color: active ? 'var(--brand-on-primary)' : 'var(--text-secondary)',
+                  }}
+                >
+                  {dept === 'ALL' ? t.common.all : dept}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {departments.map((dept) => {
-            const active = selectedDept === dept;
-            return (
-              <button
-                key={dept}
-                type="button"
-                onClick={() => setSelectedDept(dept)}
-                className="px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                style={{
-                  backgroundColor: active ? 'var(--brand-primary)' : 'var(--bg-app)',
-                  color: active ? 'var(--brand-on-primary)' : 'var(--text-secondary)',
-                }}
-              >
-                {dept === 'ALL' ? t.common.all : dept}
-              </button>
-            );
-          })}
-        </div>
+        {activeCompanies.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button
+              type="button"
+              onClick={() => setSelectedCompanyId('ALL')}
+              className="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+              style={{
+                backgroundColor: selectedCompanyId === 'ALL' ? 'var(--brand-primary-soft)' : 'var(--bg-app)',
+                color: selectedCompanyId === 'ALL' ? 'var(--brand-primary)' : 'var(--text-secondary)',
+              }}
+            >
+              {t.desktop.allCompanies} ({jobs.length})
+            </button>
+            {activeCompanies.map((c) => {
+              const active = selectedCompanyId === c.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setSelectedCompanyId(active ? 'ALL' : c.id)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                  style={{
+                    backgroundColor: active ? 'var(--brand-primary-soft)' : 'var(--bg-app)',
+                    color: active ? 'var(--brand-primary)' : 'var(--text-secondary)',
+                  }}
+                >
+                  <Building2 className="w-3.5 h-3.5" />
+                  <span>{c.name}</span>
+                  <span className="opacity-70">({c.count})</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Job Cards */}

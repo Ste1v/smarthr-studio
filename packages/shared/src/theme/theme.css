@@ -135,6 +135,17 @@ html[dir='rtl'] body {
   font-family: 'IBM Plex Sans Arabic', 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
 }
 
+html[dir='rtl'] h1,
+html[dir='rtl'] h2,
+html[dir='rtl'] h3,
+html[dir='rtl'] h4,
+html[dir='rtl'] button,
+html[dir='rtl'] span,
+html[dir='rtl'] p,
+html[dir='rtl'] label {
+  letter-spacing: 0 !important;
+}
+
 /* Clean macOS-inspired card & button helpers */
 .hr-card {
   background-color: var(--bg-surface);

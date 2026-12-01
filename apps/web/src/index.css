@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+@source "../../desktop/src";
+@source "../../../packages/shared/src";
 @import '../../../packages/shared/src/theme/theme.css';
 
 html {

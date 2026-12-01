@@ -19,14 +19,23 @@ import { useWorkspace } from '../../context/WorkspaceContext';
 export const SettingsPage: React.FC = () => {
   const { t } = useI18n();
   const { theme, setTheme } = useTheme();
-  const { profile, company, loadDemoData } = useWorkspace();
+  const { profile, company, loadDemoData, updateCompanyProfile } = useWorkspace();
 
   const [copied, setCopied] = useState(false);
   const [loadingDemo, setLoadingDemo] = useState(false);
   const [demoDone, setDemoDone] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [editingCompany, setEditingCompany] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editIndustry, setEditIndustry] = useState('');
+  const [savingCompany, setSavingCompany] = useState(false);
+  const [companySavedMsg, setCompanySavedMsg] = useState(false);
 
   const portalUrl = company ? `${WEB_APP_URL}/apply/${company.slug}` : '';
+  const appVersion =
+    (typeof window !== 'undefined' &&
+      (window as unknown as { smartHRDesktop?: { version?: string } }).smartHRDesktop?.version) ||
+    '1.0.5';
 
   async function handleCopyUrl() {
     if (!portalUrl) return;
@@ -52,13 +61,25 @@ export const SettingsPage: React.FC = () => {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <div>
-        <h1 className="text-2xl font-bold ltr:tracking-tight rtl:tracking-normal" style={{ color: 'var(--text-primary)' }}>
-          {t.desktop.navSettings}
-        </h1>
-        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-          {t.desktop.settingsSubtitle}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold ltr:tracking-tight rtl:tracking-normal" style={{ color: 'var(--text-primary)' }}>
+            {t.desktop.navSettings}
+          </h1>
+          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+            {t.desktop.settingsSubtitle}
+          </p>
+        </div>
+        <span
+          className="px-3 py-1.5 rounded-full text-xs font-semibold border"
+          style={{
+            backgroundColor: 'var(--brand-primary-soft)',
+            borderColor: 'var(--border-subtle)',
+            color: 'var(--brand-primary)',
+          }}
+        >
+          {t.desktop.appVersionLabel}: v{appVersion}
+        </span>
       </div>
 
       {errorMsg && (
@@ -76,31 +97,118 @@ export const SettingsPage: React.FC = () => {
       {/* Company Profile & Direct Apply URL */}
       {profile?.role === 'company' && company && (
         <section className="hr-card p-6 space-y-4">
-          <div className="flex items-center gap-2">
-            <Building2 className="w-4 h-4" style={{ color: 'var(--brand-primary)' }} />
-            <h2 className="text-base font-semibold" style={{ color: 'var(--text-primary)' }}>
-              {t.desktop.companyInfoTitle}
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Building2 className="w-4 h-4" style={{ color: 'var(--brand-primary)' }} />
+              <h2 className="text-base font-semibold" style={{ color: 'var(--text-primary)' }}>
+                {t.desktop.companyInfoTitle}
+              </h2>
+            </div>
+
+            {!editingCompany && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditName(company.name);
+                  setEditIndustry(company.industry || '');
+                  setCompanySavedMsg(false);
+                  setEditingCompany(true);
+                }}
+                className="hr-btn-secondary px-3 py-1.5 text-xs cursor-pointer"
+              >
+                {t.desktop.editCompanyBtn}
+              </button>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-            <div>
-              <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-                {t.auth.companyName}
-              </p>
-              <p className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-                {company.name}
-              </p>
+          {editingCompany ? (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setSavingCompany(true);
+                setErrorMsg('');
+                try {
+                  await updateCompanyProfile({ name: editName, industry: editIndustry });
+                  setEditingCompany(false);
+                  setCompanySavedMsg(true);
+                } catch (err) {
+                  setErrorMsg(err instanceof Error ? err.message : t.common.errorOccurred);
+                } finally {
+                  setSavingCompany(false);
+                }
+              }}
+              className="space-y-3 p-4 rounded-xl border"
+              style={{ backgroundColor: 'var(--bg-app)', borderColor: 'var(--border-subtle)' }}
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                    {t.auth.companyName}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    className="hr-input w-full px-3 py-2 text-sm"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                    {t.auth.industry}
+                  </label>
+                  <input
+                    type="text"
+                    value={editIndustry}
+                    onChange={(e) => setEditIndustry(e.target.value)}
+                    className="hr-input w-full px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingCompany(false)}
+                  className="hr-btn-secondary px-3.5 py-1.5 text-xs cursor-pointer"
+                >
+                  {t.common.cancel}
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingCompany}
+                  className="hr-btn-primary px-4 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {savingCompany && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  {t.common.save}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+              <div>
+                <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                  {t.auth.companyName}
+                </p>
+                <p className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  {company.name}
+                  {company.industry ? ` · ${company.industry}` : ''}
+                </p>
+                {companySavedMsg && (
+                  <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--status-success-text)' }}>
+                    ✓ {t.desktop.companyUpdated}
+                  </p>
+                )}
+              </div>
+              <div>
+                <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                  {t.desktop.companySlug}
+                </p>
+                <p dir="ltr" className="font-mono text-xs mt-0.5 rtl:text-right" style={{ color: 'var(--brand-primary)' }}>
+                  {company.slug}
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-                {t.desktop.companySlug}
-              </p>
-              <p dir="ltr" className="font-mono text-xs mt-0.5 rtl:text-right" style={{ color: 'var(--brand-primary)' }}>
-                {company.slug}
-              </p>
-            </div>
-          </div>
+          )}
 
           <div
             className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border"
@@ -186,10 +294,7 @@ export const SettingsPage: React.FC = () => {
           </button>
         </div>
 
-        <div className="pt-2 flex items-center justify-between border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-          <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-            {t.common.language} (EN / TR / AR)
-          </span>
+        <div className="pt-2 flex items-center justify-end border-t" style={{ borderColor: 'var(--border-subtle)' }}>
           <LanguageSwitcher />
         </div>
       </section>

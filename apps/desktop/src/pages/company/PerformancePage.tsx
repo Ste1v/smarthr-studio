@@ -7,6 +7,7 @@ import {
   Copy,
   Loader2,
   Plus,
+  Printer,
   Sparkles,
   TrendingUp,
   Users,
@@ -31,9 +32,10 @@ import {
 } from 'recharts';
 import { useI18n } from '@smarthr/shared';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { exportHtmlReport } from '../../utils/printReport';
 
 export const PerformancePage: React.FC = () => {
-  const { t } = useI18n();
+  const { t, dir } = useI18n();
   const {
     employees,
     reviews,
@@ -600,14 +602,41 @@ export const PerformancePage: React.FC = () => {
                         {t.desktop.aiRecommendationTitle}
                       </h3>
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleCopyAdvice}
-                      className="hr-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      {copiedAdvice ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      {copiedAdvice ? t.common.copied : t.desktop.copyAdvice}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          exportHtmlReport({
+                            title: selectedEmployee.full_name,
+                            subtitle: `${selectedEmployee.role_title} · ${selectedEmployee.department} · ${periodLabel}`,
+                            dir,
+                            badges: [
+                              { label: t.desktop.kpiAvgPerformance, value: `${currentAvg.toFixed(2)} / 5` },
+                              { label: t.desktop.criteriaKpiShort, value: `${kpi}/5` },
+                              { label: t.desktop.criteriaCommitmentShort, value: `${commitment}/5` },
+                              { label: t.desktop.criteriaTeamworkShort, value: `${teamwork}/5` },
+                              { label: t.desktop.criteriaInitiativeShort, value: `${initiative}/5` },
+                            ],
+                            sections: [
+                              ...(notes ? [{ heading: t.desktop.reviewNotes, body: notes }] : []),
+                              { heading: t.desktop.aiRecommendationTitle, body: aiAdvice },
+                            ],
+                          })
+                        }
+                        className="hr-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        {t.desktop.exportPdfReport}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCopyAdvice}
+                        className="hr-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        {copiedAdvice ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copiedAdvice ? t.common.copied : t.desktop.copyAdvice}
+                      </button>
+                    </div>
                   </div>
                   <div
                     className="text-xs sm:text-sm leading-relaxed whitespace-pre-line p-4 rounded-xl border"

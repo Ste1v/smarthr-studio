@@ -10,7 +10,11 @@ import {
 } from '@smarthr/shared';
 import { useWorkspace } from '../context/WorkspaceContext';
 
-export const AuthScreen: React.FC = () => {
+interface AuthScreenProps {
+  onBackToWebsite?: () => void;
+}
+
+export const AuthScreen: React.FC<AuthScreenProps> = ({ onBackToWebsite }) => {
   const { t } = useI18n();
   const { signIn, signUp, resetPassword, enterDemoMode } = useWorkspace();
 
@@ -72,10 +76,22 @@ export const AuthScreen: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col text-start">
       {/* Topbar */}
-      <header className="px-6 py-4 flex items-center justify-between">
-        <BrandLogo />
+      <header className="px-6 py-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          {onBackToWebsite && (
+            <button
+              type="button"
+              onClick={onBackToWebsite}
+              className="hr-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
+              <span>{t.auth.backToWebsite}</span>
+            </button>
+          )}
+          <BrandLogo />
+        </div>
         <div className="flex items-center gap-2.5">
           <ThemeSwitcher />
           <LanguageSwitcher />
@@ -150,8 +166,8 @@ export const AuthScreen: React.FC = () => {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               {(mode === 'signin' || mode === 'signup') && (
-                /* Account Type Picker */
-                <div className="space-y-2">
+                /* Calm Account Type Picker + Selected Role Description */
+                <div className="space-y-2.5">
                   <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                     {t.auth.accountType}
                   </label>
@@ -159,7 +175,7 @@ export const AuthScreen: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setRole('company')}
-                      className="p-3 rounded-xl border text-start transition-all cursor-pointer space-y-1"
+                      className="px-3.5 py-2.5 rounded-xl border flex items-center justify-center gap-2 transition-all cursor-pointer"
                       style={{
                         backgroundColor:
                           role === 'company' ? 'var(--brand-primary-soft)' : 'var(--bg-surface)',
@@ -168,25 +184,25 @@ export const AuthScreen: React.FC = () => {
                       }}
                     >
                       <Building2
-                        className="w-4 h-4"
+                        className="w-4 h-4 shrink-0"
                         style={{
                           color: role === 'company' ? 'var(--brand-primary)' : 'var(--text-muted)',
                         }}
                       />
-                      <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                      <span
+                        className="text-xs font-semibold truncate"
+                        style={{
+                          color: role === 'company' ? 'var(--brand-primary)' : 'var(--text-primary)',
+                        }}
+                      >
                         {t.auth.companyAccount}
-                      </div>
-                      {mode === 'signup' && (
-                        <div className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
-                          {t.auth.companyAccountDesc}
-                        </div>
-                      )}
+                      </span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setRole('individual')}
-                      className="p-3 rounded-xl border text-start transition-all cursor-pointer space-y-1"
+                      className="px-3.5 py-2.5 rounded-xl border flex items-center justify-center gap-2 transition-all cursor-pointer"
                       style={{
                         backgroundColor:
                           role === 'individual' ? 'var(--brand-primary-soft)' : 'var(--bg-surface)',
@@ -195,21 +211,32 @@ export const AuthScreen: React.FC = () => {
                       }}
                     >
                       <User
-                        className="w-4 h-4"
+                        className="w-4 h-4 shrink-0"
                         style={{
                           color: role === 'individual' ? 'var(--brand-primary)' : 'var(--text-muted)',
                         }}
                       />
-                      <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                      <span
+                        className="text-xs font-semibold truncate"
+                        style={{
+                          color: role === 'individual' ? 'var(--brand-primary)' : 'var(--text-primary)',
+                        }}
+                      >
                         {t.auth.individualAccount}
-                      </div>
-                      {mode === 'signup' && (
-                        <div className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
-                          {t.auth.individualAccountDesc}
-                        </div>
-                      )}
+                      </span>
                     </button>
                   </div>
+
+                  <p
+                    className="px-3.5 py-2.5 rounded-xl border text-xs leading-relaxed"
+                    style={{
+                      backgroundColor: 'var(--bg-app)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    {role === 'company' ? t.auth.companyAccountDesc : t.auth.individualAccountDesc}
+                  </p>
                 </div>
               )}
 

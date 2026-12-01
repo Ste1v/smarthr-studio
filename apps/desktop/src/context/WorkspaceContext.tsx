@@ -98,6 +98,7 @@ interface WorkspaceContextValue {
   }) => Promise<IndividualCVEvaluation>;
   deleteIndividualEvaluation: (id: string) => Promise<void>;
 
+  updateCompanyProfile: (input: { name: string; industry: string }) => Promise<void>;
   loadDemoData: () => Promise<void>;
 }
 
@@ -483,7 +484,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     const snapshot =
       role === 'company' && demoCompany
-        ? buildLocalDemoSnapshot(demoCompany.id)
+        ? buildLocalDemoSnapshot(demoCompany.id, lang)
         : { jobs: [], applications: [], employees: [], reviews: [] };
 
     const store: DemoStore = {
@@ -972,11 +973,38 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setIndividualEvaluations((prev) => prev.filter((e) => e.id !== id));
   };
 
+  const updateCompanyProfile = async (input: { name: string; industry: string }) => {
+    if (!company) return;
+    const nextName = input.name.trim();
+    if (!nextName) return;
+    const nextIndustry = input.industry.trim();
+
+    if (isDemoSession) {
+      const updated = { ...company, name: nextName, industry: nextIndustry };
+      setCompany(updated);
+      persistDemo({ company: updated });
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    const { data, error } = await supabase
+      .from('companies')
+      .update({ name: nextName, industry: nextIndustry })
+      .eq('id', company.id)
+      .select('*')
+      .single();
+
+    if (error) throw error;
+    setCompany(data as Company);
+  };
+
   const loadDemoData = async () => {
     if (!company) return;
 
     if (isDemoSession) {
-      const snap = buildLocalDemoSnapshot(company.id);
+      const snap = buildLocalDemoSnapshot(company.id, lang);
       const nextJobs = [...snap.jobs, ...jobs];
       const nextApps = [...snap.applications, ...applications];
       const nextEmps = [...snap.employees, ...employees];
@@ -997,7 +1025,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const supabase = getSupabaseClient();
     if (!supabase) return;
 
-    const seed = buildDemoSeedData(company.id);
+    const seed = buildDemoSeedData(company.id, lang);
 
     // 1. Insert jobs
     const { data: insertedJobs, error: jobErr } = await supabase
@@ -1101,6 +1129,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         generateReviewAIAdvice,
         runIndividualEvaluation,
         deleteIndividualEvaluation,
+        updateCompanyProfile,
         loadDemoData,
       }}
     >

@@ -8,12 +8,17 @@ import {
   Plus,
   Power,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
 import { useI18n, WEB_APP_URL } from '@smarthr/shared';
 import { useWorkspace } from '../../context/WorkspaceContext';
 
-export const JobsPage: React.FC = () => {
+interface JobsPageProps {
+  onViewApplicants?: (jobId: string) => void;
+}
+
+export const JobsPage: React.FC<JobsPageProps> = ({ onViewApplicants }) => {
   const { t } = useI18n();
   const { company, jobs, applications, createJob, toggleJobActive, deleteJob } = useWorkspace();
 
@@ -228,6 +233,17 @@ export const JobsPage: React.FC = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {onViewApplicants && (
+                    <button
+                      type="button"
+                      onClick={() => onViewApplicants(job.id)}
+                      className="hr-btn-secondary px-3.5 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Users className="w-3.5 h-3.5" />
+                      {t.desktop.viewApplicantsBtn} ({count})
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => copyLink(jobUrl, job.id)}

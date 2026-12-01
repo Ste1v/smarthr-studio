@@ -2,17 +2,17 @@ import React, { useState } from 'react';
 import {
   Award,
   Briefcase,
+  ClipboardList,
   FileSearch,
   LayoutDashboard,
   LogOut,
   RefreshCw,
   Settings,
   Sparkles,
+  Star,
 } from 'lucide-react';
 import {
   BrandLogo,
-  LanguageSwitcher,
-  ThemeSwitcher,
   useI18n,
   useTheme,
 } from '@smarthr/shared';
@@ -24,6 +24,8 @@ import { PerformancePage } from '../pages/company/PerformancePage';
 import { SettingsPage } from '../pages/company/SettingsPage';
 import { SelfEvaluatorPage } from '../pages/individual/SelfEvaluatorPage';
 import { BrowseJobsPage } from '../pages/individual/BrowseJobsPage';
+import { MyApplicationsPage } from '../pages/individual/MyApplicationsPage';
+import { UpdateNotifier } from './UpdateNotifier';
 
 declare global {
   interface Window {
@@ -37,23 +39,27 @@ declare global {
 export const AppShell: React.FC = () => {
   const { t, dir } = useI18n();
   const { theme } = useTheme();
-  const { profile, company, isDemoSession, loadingData, refreshData, signOut } = useWorkspace();
+  const { profile, company, applications, isDemoSession, loadingData, refreshData, signOut } = useWorkspace();
 
   const isCompany = profile?.role === 'company';
   const [activeTab, setActiveTab] = useState<string>(isCompany ? 'dashboard' : 'self-eval');
+  const [screeningJobFilter, setScreeningJobFilter] = useState<string>('ALL');
   const isMac = typeof window !== 'undefined' && window.smartHRDesktop?.platform === 'darwin';
+  const favoritesCount = applications.filter((a) => a.status === 'shortlisted').length;
 
   const navItems = isCompany
     ? [
         { id: 'dashboard', label: t.desktop.navDashboard, icon: LayoutDashboard },
         { id: 'jobs', label: t.desktop.navJobs, icon: Briefcase },
         { id: 'screening', label: t.desktop.navScreening, icon: Sparkles },
+        { id: 'favorites', label: t.desktop.navFavorites, icon: Star, badge: favoritesCount },
         { id: 'performance', label: t.desktop.navPerformance, icon: Award },
         { id: 'settings', label: t.desktop.navSettings, icon: Settings },
       ]
     : [
         { id: 'self-eval', label: t.desktop.navSelfEvaluator, icon: FileSearch },
         { id: 'browse-jobs', label: t.desktop.navBrowseJobs, icon: Briefcase },
+        { id: 'my-applications', label: t.desktop.navMyApplications, icon: ClipboardList },
         { id: 'settings', label: t.desktop.navSettings, icon: Settings },
       ];
 
@@ -93,15 +99,31 @@ export const AppShell: React.FC = () => {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer"
+                  onClick={() => {
+                    if (item.id === 'screening') setScreeningJobFilter('ALL');
+                    setActiveTab(item.id);
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer"
                   style={{
                     backgroundColor: active ? 'var(--sidebar-active-bg)' : 'transparent',
                     color: active ? 'var(--sidebar-active-text)' : 'var(--sidebar-text)',
                   }}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
+                  <span className="flex items-center gap-3 min-w-0">
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {'badge' in item && typeof item.badge === 'number' && item.badge > 0 && (
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0"
+                      style={{
+                        backgroundColor: 'var(--brand-primary-soft)',
+                        color: 'var(--brand-primary)',
+                      }}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -145,13 +167,14 @@ export const AppShell: React.FC = () => {
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
+        <UpdateNotifier />
         {/* Topbar */}
         <header
-          className={`h-15 px-6 border-b backdrop-blur-md sticky top-0 z-20 flex items-center justify-between gap-4 ${
+          className={`h-14 px-6 border-b sticky top-0 z-20 flex items-center justify-between gap-4 ${
             isMac && dir === 'rtl' ? 'pe-24' : ''
           }`}
           style={{
-            backgroundColor: 'var(--bg-topbar)',
+            backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
             ...(isMac ? ({ WebkitAppRegion: 'drag' } as React.CSSProperties) : {}),
           }}
@@ -188,8 +211,6 @@ export const AppShell: React.FC = () => {
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingData ? 'animate-spin' : ''}`} />
               </button>
             )}
-            <ThemeSwitcher />
-            <LanguageSwitcher />
           </div>
         </header>
 
@@ -198,8 +219,24 @@ export const AppShell: React.FC = () => {
           {isCompany ? (
             <>
               {activeTab === 'dashboard' && <DashboardPage onNavigate={setActiveTab} />}
-              {activeTab === 'jobs' && <JobsPage />}
-              {activeTab === 'screening' && <ScreeningPage />}
+              {activeTab === 'jobs' && (
+                <JobsPage
+                  onViewApplicants={(jobId) => {
+                    setScreeningJobFilter(jobId);
+                    setActiveTab('screening');
+                  }}
+                />
+              )}
+              {activeTab === 'screening' && (
+                <ScreeningPage initialJobFilter={screeningJobFilter} initialStatusFilter="ALL" />
+              )}
+              {activeTab === 'favorites' && (
+                <ScreeningPage
+                  initialJobFilter="ALL"
+                  initialStatusFilter="shortlisted"
+                  favoritesMode
+                />
+              )}
               {activeTab === 'performance' && <PerformancePage />}
               {activeTab === 'settings' && <SettingsPage />}
             </>
@@ -207,6 +244,7 @@ export const AppShell: React.FC = () => {
             <>
               {activeTab === 'self-eval' && <SelfEvaluatorPage />}
               {activeTab === 'browse-jobs' && <BrowseJobsPage />}
+              {activeTab === 'my-applications' && <MyApplicationsPage />}
               {activeTab === 'settings' && <SettingsPage />}
             </>
           )}

@@ -1,7 +1,9 @@
-import type { Application, Company, Employee, Job, PerformanceReview } from '../types';
+import type { Application, Company, Employee, Job, Language, PerformanceReview } from '../types';
 
-export function buildDemoSeedData(companyId: string) {
+export function buildDemoSeedData(companyId: string, lang: Language = 'en') {
   const now = new Date().toISOString();
+  const isAr = lang === 'ar';
+  const isTr = lang === 'tr';
 
   const jobs: Omit<Job, 'id' | 'created_at' | 'companies'>[] = [
     {
@@ -58,14 +60,33 @@ Skills: React, TypeScript, Tailwind CSS, Vite, Electron, Supabase, Accessibility
       cover_note: 'Excited about SmartHR Studio’s design-first approach to HR tooling.',
       status: 'shortlisted' as const,
       ai_score: 94,
-      ai_summary:
-        'Exceptional technical alignment with deep React, TypeScript, Vite, and Electron experience plus proven design-system leadership.',
-      ai_strengths: [
-        '6+ years directly matching React, TypeScript, Tailwind, and Vite stack',
-        'Proven Electron desktop & multi-theme token architecture experience',
-        'Strong quantified impact (38% bundle reduction, mentored 5 engineers)',
-      ],
-      ai_weaknesses: ['GraphQL experience not explicitly listed on resume'],
+      ai_summary: isAr
+        ? 'توافق تقني ممتاز مع خبرة عميقة في React وTypeScript وVite وElectron، بالإضافة إلى قيادة واضحة لبناء أنظمة التصميم.'
+        : isTr
+          ? 'React, TypeScript, Vite ve Electron konularında derin deneyim ile güçlü tasarım sistemi liderliği sayesinde yüksek teknik uyum.'
+          : 'Exceptional technical alignment with deep React, TypeScript, Vite, and Electron experience plus proven design-system leadership.',
+      ai_strengths: isAr
+        ? [
+            'خبرة تتجاوز 6 سنوات مطابقة تماماً لتقنيات React وTypeScript وTailwind وVite',
+            'خبرة عملية مثبتة في تطبيقات Electron لسطح المكتب وهيكلة الألوان متعددة السمات',
+            'أثر رقمي واضح (تقليص حجم الحزمة بنسبة 38% وتوجيه 5 مهندسين)',
+          ]
+        : isTr
+          ? [
+              'React, TypeScript, Tailwind ve Vite yığınıyla birebir örtüşen 6+ yıl deneyim',
+              'Kanıtlanmış Electron masaüstü ve çoklu tema token mimarisi deneyimi',
+              'Ölçülebilir etki (paket boyutunda %38 azalma, 5 mühendise mentorluk)',
+            ]
+          : [
+              '6+ years directly matching React, TypeScript, Tailwind, and Vite stack',
+              'Proven Electron desktop & multi-theme token architecture experience',
+              'Strong quantified impact (38% bundle reduction, mentored 5 engineers)',
+            ],
+      ai_weaknesses: isAr
+        ? ['خبرة GraphQL غير مذكورة صراحةً في السيرة الذاتية']
+        : isTr
+          ? ['Özgeçmişte GraphQL deneyimi açıkça belirtilmemiş']
+          : ['GraphQL experience not explicitly listed on resume'],
     },
     {
       jobIndex: 0,
@@ -101,14 +122,33 @@ Skills: Figma, Design Systems, CSS Variables, Prototyping, User Research, RTL Ty
       cover_note: 'I specialize in calm, uncluttered B2B interfaces.',
       status: 'reviewed' as const,
       ai_score: 91,
-      ai_summary:
-        'Strong design-systems portfolio with rare multilingual TR/EN/AR typography experience and measurable onboarding wins.',
-      ai_strengths: [
-        '5 years B2B SaaS and Figma token-based design systems',
-        'Direct TR/EN/AR RTL typography expertise',
-        'Data-backed UX outcomes (+27% onboarding activation)',
-      ],
-      ai_weaknesses: ['Could highlight desktop/macOS native app patterns more'],
+      ai_summary: isAr
+        ? 'ملف أعمال قوي في أنظمة التصميم مع خبرة نادرة في تنسيق اللغات الثلاث (العربية/التركية/الإنجليزية) ونتائج ملموسة في تجربة المستخدم.'
+        : isTr
+          ? 'Nadir bulunan çok dilli TR/EN/AR tipografi deneyimi ve ölçülebilir onboarding başarılarıyla güçlü tasarım sistemleri portföyü.'
+          : 'Strong design-systems portfolio with rare multilingual TR/EN/AR typography experience and measurable onboarding wins.',
+      ai_strengths: isAr
+        ? [
+            '5 سنوات خبرة في منتجات SaaS وأنظمة التصميم المبنية على Figma',
+            'خبرة مباشرة في تخطيط واجهات RTL/LTR للغات العربية والتركية والإنجليزية',
+            'نتائج UX موثقة بالأرقام (زيادة تفعيل المستخدمين بنسبة +27%)',
+          ]
+        : isTr
+          ? [
+              'B2B SaaS ve Figma token tabanlı tasarım sistemlerinde 5 yıl deneyim',
+              'Doğrudan TR/EN/AR RTL tipografi uzmanlığı',
+              'Verilerle kanıtlanmış UX sonuçları (+%27 onboarding aktivasyonu)',
+            ]
+          : [
+              '5 years B2B SaaS and Figma token-based design systems',
+              'Direct TR/EN/AR RTL typography expertise',
+              'Data-backed UX outcomes (+27% onboarding activation)',
+            ],
+      ai_weaknesses: isAr
+        ? ['يمكن إبراز خبرة أنماط تطبيقات سطح المكتب وmacOS بشكل أكبر']
+        : isTr
+          ? ['Masaüstü/macOS uygulama desenleri daha fazla vurgulanabilir']
+          : ['Could highlight desktop/macOS native app patterns more'],
     },
     {
       jobIndex: 2,
@@ -212,13 +252,13 @@ export const PUBLIC_DEMO_JOBS: Job[] = buildDemoSeedData(PUBLIC_DEMO_COMPANY.id)
   },
 }));
 
-export function buildLocalDemoSnapshot(companyId: string): {
+export function buildLocalDemoSnapshot(companyId: string, lang: Language = 'en'): {
   jobs: Job[];
   applications: Application[];
   employees: Employee[];
   reviews: PerformanceReview[];
 } {
-  const seed = buildDemoSeedData(companyId);
+  const seed = buildDemoSeedData(companyId, lang);
   const now = new Date().toISOString();
 
   const jobs: Job[] = seed.jobs.map((j, idx) => ({

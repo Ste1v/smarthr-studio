@@ -6,7 +6,9 @@ import {
   ExternalLink,
   Eye,
   FileText,
+  Info,
   Loader2,
+  Printer,
   Search,
   Sparkles,
   Star,
@@ -33,6 +35,7 @@ import {
   type ApplicationStatus,
 } from '@smarthr/shared';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { exportHtmlReport } from '../../utils/printReport';
 
 const ScoreGauge: React.FC<{ score: number | null; fallbackLabel: string }> = ({
   score,
@@ -88,8 +91,18 @@ const ScoreGauge: React.FC<{ score: number | null; fallbackLabel: string }> = ({
   );
 };
 
-export const ScreeningPage: React.FC = () => {
-  const { t } = useI18n();
+interface ScreeningPageProps {
+  initialJobFilter?: string;
+  initialStatusFilter?: string;
+  favoritesMode?: boolean;
+}
+
+export const ScreeningPage: React.FC<ScreeningPageProps> = ({
+  initialJobFilter = 'ALL',
+  initialStatusFilter = 'ALL',
+  favoritesMode = false,
+}) => {
+  const { t, dir } = useI18n();
   const {
     jobs,
     applications,
@@ -100,8 +113,16 @@ export const ScreeningPage: React.FC = () => {
     hireApplication,
   } = useWorkspace();
 
-  const [jobFilter, setJobFilter] = useState<string>('ALL');
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [jobFilter, setJobFilter] = useState<string>(initialJobFilter);
+  const [statusFilter, setStatusFilter] = useState<string>(initialStatusFilter);
+
+  useEffect(() => {
+    setJobFilter(initialJobFilter);
+  }, [initialJobFilter]);
+
+  useEffect(() => {
+    setStatusFilter(initialStatusFilter);
+  }, [initialStatusFilter]);
   const [searchQuery, setSearchQuery] = useState('');
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
   const [analyzingAll, setAnalyzingAll] = useState(false);
@@ -300,10 +321,10 @@ export const ScreeningPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold ltr:tracking-tight rtl:tracking-normal" style={{ color: 'var(--text-primary)' }}>
-            {t.desktop.navScreening}
+            {favoritesMode ? t.desktop.navFavorites : t.desktop.navScreening}
           </h1>
           <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-            {t.desktop.screeningSubtitle}
+            {favoritesMode ? t.desktop.favoritesSubtitle : t.desktop.screeningSubtitle}
           </p>
         </div>
 
@@ -406,8 +427,8 @@ export const ScreeningPage: React.FC = () => {
 
       {/* Search + Status + Job Filters */}
       <div className="hr-card p-4 space-y-3">
-        <div className="flex flex-col md:flex-row gap-3 md:items-center">
-          <div className="relative flex-1">
+        <div className="flex flex-col lg:flex-row gap-3 lg:items-center">
+          <div className="relative flex-1 min-w-[220px]">
             <Search
               className="w-4 h-4 absolute top-1/2 -translate-y-1/2 start-3.5"
               style={{ color: 'var(--text-muted)' }}
@@ -525,6 +546,15 @@ export const ScreeningPage: React.FC = () => {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewApp(app)}
+                      className="hr-btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Info className="w-3.5 h-3.5" />
+                      {t.desktop.moreInfoBtn}
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => setPreviewApp(app)}
@@ -685,15 +715,95 @@ export const ScreeningPage: React.FC = () => {
                   {previewApp.candidate_email} · {previewApp.cv_filename || 'CV'}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setPreviewApp(null)}
-                aria-label={t.common.close}
-                className="p-1.5 rounded-lg hover:opacity-70 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportHtmlReport({
+                      title: previewApp.candidate_name,
+                      subtitle: `${previewApp.candidate_email}${previewApp.jobs?.title ? ` · ${previewApp.jobs.title}` : ''}`,
+                      dir,
+                      badges: [
+                        { label: t.common.status, value: previewApp.status },
+                        ...(previewApp.ai_score !== null
+                          ? [{ label: t.desktop.aiMatchScore, value: `${previewApp.ai_score}%` }]
+                          : []),
+                      ],
+                      sections: [
+                        ...(previewApp.ai_summary
+                          ? [{ heading: t.desktop.aiSummary, body: previewApp.ai_summary }]
+                          : []),
+                        ...(previewApp.ai_strengths?.length
+                          ? [{ heading: t.desktop.strengths, bullets: previewApp.ai_strengths }]
+                          : []),
+                        ...(previewApp.ai_weaknesses?.length
+                          ? [{ heading: t.desktop.weaknesses, bullets: previewApp.ai_weaknesses }]
+                          : []),
+                        ...(previewApp.cover_note
+                          ? [{ heading: t.desktop.coverNoteLabel, body: previewApp.cover_note }]
+                          : []),
+                        { heading: t.desktop.cvPreviewTitle, body: previewApp.cv_text },
+                      ],
+                    })
+                  }
+                  className="hr-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  {t.desktop.exportPdfReport}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewApp(null)}
+                  aria-label={t.common.close}
+                  className="p-1.5 rounded-lg hover:opacity-70 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
+
+            <div className="flex flex-wrap gap-2 text-xs">
+              {previewApp.jobs?.title && (
+                <span className="px-2.5 py-1 rounded-full font-medium" style={{ backgroundColor: 'var(--bg-app)', color: 'var(--text-primary)' }}>
+                  {previewApp.jobs.title}
+                </span>
+              )}
+              {previewApp.candidate_phone && (
+                <span dir="ltr" className="px-2.5 py-1 rounded-full font-medium" style={{ backgroundColor: 'var(--bg-app)', color: 'var(--text-secondary)' }}>
+                  {previewApp.candidate_phone}
+                </span>
+              )}
+              <span className="px-2.5 py-1 rounded-full font-medium" style={{ backgroundColor: 'var(--bg-app)', color: 'var(--text-muted)' }}>
+                {new Date(previewApp.created_at).toLocaleDateString()}
+              </span>
+              {previewApp.ai_score !== null && (
+                <span className="px-2.5 py-1 rounded-full font-bold" style={{ backgroundColor: 'var(--status-success-bg)', color: 'var(--status-success-text)' }}>
+                  {t.desktop.aiMatchScore}: {previewApp.ai_score}%
+                </span>
+              )}
+            </div>
+
+            {previewApp.ai_summary && (
+              <div
+                className="p-3.5 rounded-xl border text-xs space-y-2"
+                style={{ backgroundColor: 'var(--bg-app)', borderColor: 'var(--border-subtle)' }}
+              >
+                <p className="leading-relaxed" style={{ color: 'var(--text-primary)' }}>
+                  <strong className="me-1">{t.desktop.aiSummary}:</strong>
+                  {previewApp.ai_summary}
+                </p>
+                {previewApp.ai_strengths?.length > 0 && (
+                  <p style={{ color: 'var(--status-success-text)' }}>
+                    <strong>{t.desktop.strengths}:</strong> {previewApp.ai_strengths.join(' · ')}
+                  </p>
+                )}
+                {previewApp.ai_weaknesses?.length > 0 && (
+                  <p style={{ color: 'var(--status-warning-text)' }}>
+                    <strong>{t.desktop.weaknesses}:</strong> {previewApp.ai_weaknesses.join(' · ')}
+                  </p>
+                )}
+              </div>
+            )}
 
             {previewApp.cover_note && (
               <div

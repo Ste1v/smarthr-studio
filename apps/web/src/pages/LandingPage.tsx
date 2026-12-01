@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Info,
   Link2,
+  LogIn,
   Sparkles,
   TrendingUp,
   UserCheck,
@@ -35,6 +36,24 @@ const WindowsLogoIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-
 export const LandingPage: React.FC = () => {
   const { t } = useI18n();
   const [showOsHelp, setShowOsHelp] = useState(false);
+  const [latestTag, setLatestTag] = useState<string>('v1.0.5');
+
+  useEffect(() => {
+    let mounted = true;
+    fetch('https://api.github.com/repos/Ste1v/smarthr-studio/releases/latest')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { tag_name?: string } | null) => {
+        if (mounted && data?.tag_name) {
+          setLatestTag(data.tag_name);
+        }
+      })
+      .catch(() => {
+        // Keep v1.0.4 fallback silently
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const isLocalMac = MAC_URL.startsWith('/');
   const isLocalWin = WIN_URL.startsWith('/');
@@ -125,6 +144,32 @@ export const LandingPage: React.FC = () => {
             <span>{t.web.browseJobs}</span>
             <ArrowRight className="w-4 h-4 rtl:rotate-180 shrink-0" />
           </Link>
+
+          <Link
+            to="/app"
+            className="hr-btn-secondary inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm w-full sm:w-auto"
+            style={{ borderColor: 'var(--brand-primary)', color: 'var(--brand-primary)' }}
+          >
+            <LogIn className="w-4 h-4 shrink-0" />
+            <span>{t.web.useInBrowser}</span>
+          </Link>
+        </div>
+
+        {/* Latest Version Badge Under Download Buttons */}
+        <div className="flex items-center justify-center">
+          <span
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" style={{ color: 'var(--status-success-text)' }} />
+            <span>
+              {t.web.latestVersionLabel}: <strong dir="ltr">{latestTag}</strong>
+            </span>
+          </span>
         </div>
 
         {/* Compact, Subtle First-Run OS Security Approval Note */}

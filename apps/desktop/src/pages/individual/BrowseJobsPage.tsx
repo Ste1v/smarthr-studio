@@ -27,6 +27,7 @@ import {
   type Job,
 } from '@smarthr/shared';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { appendDemoMyApplication, getDemoMyApplications } from './MyApplicationsPage';
 
 export const BrowseJobsPage: React.FC = () => {
   const { t } = useI18n();
@@ -34,6 +35,7 @@ export const BrowseJobsPage: React.FC = () => {
 
   const [jobs, setJobs] = useState<Job[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [appliedJobIds, setAppliedJobIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
@@ -64,12 +66,15 @@ export const BrowseJobsPage: React.FC = () => {
     if (isDemoSession || !supabase) {
       setCompanies([PUBLIC_DEMO_COMPANY]);
       setJobs(PUBLIC_DEMO_JOBS);
+      setAppliedJobIds(
+        new Set(getDemoMyApplications().map((a) => a.job_id).filter((x): x is string => Boolean(x)))
+      );
       setLoading(false);
       return;
     }
 
     try {
-      const [jobsRes, compRes] = await Promise.all([
+      const [jobsRes, compRes, myAppsRes] = await Promise.all([
         supabase
           .from('jobs')
           .select('*, companies(id, name, slug, industry)')
@@ -79,6 +84,12 @@ export const BrowseJobsPage: React.FC = () => {
           .from('companies')
           .select('id, name, slug, industry, website, created_at')
           .order('created_at', { ascending: false }),
+        profile?.email
+          ? supabase
+              .from('applications')
+              .select('job_id')
+              .ilike('candidate_email', profile.email)
+          : Promise.resolve({ data: [], error: null }),
       ]);
 
       if (jobsRes.error) throw jobsRes.error;
@@ -86,6 +97,15 @@ export const BrowseJobsPage: React.FC = () => {
 
       setJobs((jobsRes.data as Job[]) || []);
       setCompanies((compRes.data as Company[]) || []);
+      if (!myAppsRes.error && Array.isArray(myAppsRes.data)) {
+        setAppliedJobIds(
+          new Set(
+            myAppsRes.data
+              .map((r: { job_id?: string | null }) => r.job_id)
+              .filter((x): x is string => Boolean(x))
+          )
+        );
+      }
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : t.common.errorOccurred);
     } finally {
@@ -192,7 +212,26 @@ export const BrowseJobsPage: React.FC = () => {
     try {
       if (isDemoSession || !isSupabaseConfigured()) {
         await new Promise((r) => setTimeout(r, 350));
-        setApplySuccess(true);
+        const targetComp =
+          applyingJob.companies || companies.find((c) => c.id === applyingJob.company_id);
+        appendDemoMyApplication({
+          id: `demo-my-app-${Date.now()}`,
+          job_id: applyingJob.id,
+          status: 'new',
+          ai_score: null,
+          created_at: new Date().toISOString(),
+          jobs: {
+            id: applyingJob.id,
+            title: applyingJob.title,
+            department: applyingJob.department,
+          },
+          companies: targetComp
+            ? { id: targetComp.id, name: targetComp.name, slug: targetComp.slug }
+            : null,
+        });
+        setAppliedJobIds((prev) => new Set([...prev, applyingJob.id]));
+        setAppliedJobIds((prev) => new Set([...prev, applyingJob.id]));
+      setApplySuccess(true);
         return;
       }
 
@@ -233,6 +272,7 @@ export const BrowseJobsPage: React.FC = () => {
         throw new Error(body.message || body.error || t.common.errorOccurred);
       }
 
+      setAppliedJobIds((prev) => new Set([...prev, applyingJob.id]));
       setApplySuccess(true);
     } catch (err) {
       setApplyError(err instanceof Error ? err.message : t.common.errorOccurred);
@@ -540,7 +580,9 @@ export const BrowseJobsPage: React.FC = () => {
                       className="hr-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Send className="w-3.5 h-3.5" />
-                      {t.desktop.applyNowBtn}
+                      {appliedJobIds.has(job.id)
+                        ? t.desktop.alreadyAppliedBadge
+                        : t.desktop.applyNowBtn}
                     </button>
 
                     <a

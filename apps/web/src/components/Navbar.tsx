@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Briefcase, Home, Menu, X } from 'lucide-react';
-import { BrandLogo, LanguageSwitcher, ThemeSwitcher, useI18n } from '@smarthr/shared';
+import { Briefcase, Home, LogIn, Menu, X } from 'lucide-react';
+import { BrandLogo, LanguageSwitcher, useI18n } from '@smarthr/shared';
 
 export const Navbar: React.FC = () => {
   const { t } = useI18n();
@@ -10,6 +10,7 @@ export const Navbar: React.FC = () => {
 
   const isHome = location.pathname === '/';
   const isJobs = location.pathname.startsWith('/jobs');
+  const isApp = location.pathname.startsWith('/app');
 
   return (
     <header
@@ -56,8 +57,18 @@ export const Navbar: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-          <ThemeSwitcher />
           <LanguageSwitcher />
+          <Link
+            to="/app"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0"
+            style={{
+              backgroundColor: isApp ? 'var(--brand-primary-soft)' : 'var(--brand-primary)',
+              color: isApp ? 'var(--brand-primary)' : '#FFFFFF',
+            }}
+          >
+            <LogIn className="w-3.5 h-3.5 shrink-0" />
+            <span>{t.web.signInRegister}</span>
+          </Link>
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
@@ -102,6 +113,18 @@ export const Navbar: React.FC = () => {
           >
             <Briefcase className="w-4 h-4 shrink-0" />
             <span>{t.web.navJobs}</span>
+          </Link>
+          <Link
+            to="/app"
+            onClick={() => setMobileOpen(false)}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors"
+            style={{
+              backgroundColor: 'var(--brand-primary)',
+              color: '#FFFFFF',
+            }}
+          >
+            <LogIn className="w-4 h-4 shrink-0" />
+            <span>{t.web.signInRegister}</span>
           </Link>
         </nav>
       )}

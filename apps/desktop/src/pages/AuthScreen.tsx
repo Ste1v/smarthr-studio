@@ -1,0 +1,384 @@
+import React, { useState } from 'react';
+import { ArrowLeft, Building2, KeyRound, Loader2, Sparkles, User } from 'lucide-react';
+import {
+  BrandLogo,
+  isSupabaseConfigured,
+  LanguageSwitcher,
+  ThemeSwitcher,
+  useI18n,
+  type AccountRole,
+} from '@smarthr/shared';
+import { useWorkspace } from '../context/WorkspaceContext';
+
+export const AuthScreen: React.FC = () => {
+  const { t } = useI18n();
+  const { signIn, signUp, resetPassword, enterDemoMode } = useWorkspace();
+
+  const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
+  const [role, setRole] = useState<AccountRole>('company');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [companyName, setCompanyName] = useState('');
+  const [industry, setIndustry] = useState('');
+
+  const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErrorMsg('');
+    setInfoMsg('');
+
+    try {
+      if (mode === 'reset') {
+        await resetPassword(email.trim());
+        setInfoMsg(t.auth.resetLinkSent);
+      } else if (mode === 'signin') {
+        await signIn(email.trim(), password);
+      } else {
+        const res = await signUp({
+          email: email.trim(),
+          password,
+          fullName: fullName.trim(),
+          role,
+          companyName: companyName.trim(),
+          industry: industry.trim(),
+        });
+        if (res.needsConfirmation) {
+          setInfoMsg(t.auth.emailConfirmNote);
+          setMode('signin');
+        }
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Authentication failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      {/* Topbar */}
+      <header className="px-6 py-4 flex items-center justify-between">
+        <BrandLogo />
+        <div className="flex items-center gap-2.5">
+          <ThemeSwitcher />
+          <LanguageSwitcher />
+        </div>
+      </header>
+
+      <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
+        <div className="w-full max-w-md space-y-5">
+          <div className="text-center space-y-1.5">
+            <h1 className="text-2xl font-bold ltr:tracking-tight rtl:tracking-normal" style={{ color: 'var(--text-primary)' }}>
+              {mode === 'reset' ? t.auth.resetPasswordTitle : t.auth.welcomeTitle}
+            </h1>
+            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+              {mode === 'reset' ? t.auth.resetPasswordSubtitle : t.auth.welcomeSubtitle}
+            </p>
+          </div>
+
+          <div className="hr-card p-6 sm:p-7 space-y-5">
+            {mode !== 'reset' ? (
+              <div
+                className="grid grid-cols-2 p-1 rounded-xl border"
+                style={{ backgroundColor: 'var(--bg-app)', borderColor: 'var(--border-subtle)' }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('signin');
+                    setErrorMsg('');
+                    setInfoMsg('');
+                  }}
+                  className="py-2 text-xs font-semibold rounded-[9px] transition-all cursor-pointer"
+                  style={{
+                    backgroundColor: mode === 'signin' ? 'var(--bg-surface)' : 'transparent',
+                    color: mode === 'signin' ? 'var(--brand-primary)' : 'var(--text-secondary)',
+                    boxShadow: mode === 'signin' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                  }}
+                >
+                  {t.auth.signIn}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('signup');
+                    setErrorMsg('');
+                    setInfoMsg('');
+                  }}
+                  className="py-2 text-xs font-semibold rounded-[9px] transition-all cursor-pointer"
+                  style={{
+                    backgroundColor: mode === 'signup' ? 'var(--bg-surface)' : 'transparent',
+                    color: mode === 'signup' ? 'var(--brand-primary)' : 'var(--text-secondary)',
+                    boxShadow: mode === 'signup' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                  }}
+                >
+                  {t.auth.signUp}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('signin');
+                  setErrorMsg('');
+                  setInfoMsg('');
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer hover:opacity-80"
+                style={{ color: 'var(--brand-primary)' }}
+              >
+                <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
+                {t.auth.backToSignIn}
+              </button>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {mode === 'signup' && (
+                <>
+                  {/* Account Type Picker */}
+                  <div className="space-y-2">
+                    <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                      {t.auth.accountType}
+                    </label>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setRole('company')}
+                        className="p-3 rounded-xl border text-start transition-all cursor-pointer space-y-1"
+                        style={{
+                          backgroundColor:
+                            role === 'company' ? 'var(--brand-primary-soft)' : 'var(--bg-surface)',
+                          borderColor:
+                            role === 'company' ? 'var(--brand-primary)' : 'var(--border-subtle)',
+                        }}
+                      >
+                        <Building2
+                          className="w-4 h-4"
+                          style={{
+                            color: role === 'company' ? 'var(--brand-primary)' : 'var(--text-muted)',
+                          }}
+                        />
+                        <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                          {t.auth.companyAccount}
+                        </div>
+                        <div className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                          {t.auth.companyAccountDesc}
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setRole('individual')}
+                        className="p-3 rounded-xl border text-start transition-all cursor-pointer space-y-1"
+                        style={{
+                          backgroundColor:
+                            role === 'individual' ? 'var(--brand-primary-soft)' : 'var(--bg-surface)',
+                          borderColor:
+                            role === 'individual' ? 'var(--brand-primary)' : 'var(--border-subtle)',
+                        }}
+                      >
+                        <User
+                          className="w-4 h-4"
+                          style={{
+                            color: role === 'individual' ? 'var(--brand-primary)' : 'var(--text-muted)',
+                          }}
+                        />
+                        <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                          {t.auth.individualAccount}
+                        </div>
+                        <div className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                          {t.auth.individualAccountDesc}
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                      {t.auth.fullName}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      className="hr-input w-full px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+
+                  {role === 'company' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                          {t.auth.companyName}
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={companyName}
+                          onChange={(e) => setCompanyName(e.target.value)}
+                          className="hr-input w-full px-3.5 py-2.5 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                          {t.auth.industry}
+                        </label>
+                        <input
+                          type="text"
+                          value={industry}
+                          onChange={(e) => setIndustry(e.target.value)}
+                          className="hr-input w-full px-3.5 py-2.5 text-sm"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                  {t.auth.email}
+                </label>
+                <input
+                  type="email"
+                  dir="ltr"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="hr-input w-full px-3.5 py-2.5 text-sm rtl:text-right"
+                />
+              </div>
+
+              {mode !== 'reset' && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                      {t.auth.password}
+                    </label>
+                    {mode === 'signin' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode('reset');
+                          setErrorMsg('');
+                          setInfoMsg('');
+                        }}
+                        className="text-[11px] font-semibold hover:underline cursor-pointer"
+                        style={{ color: 'var(--brand-accent)' }}
+                      >
+                        {t.auth.forgotPassword}
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="hr-input w-full px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+              )}
+
+              {errorMsg && (
+                <div
+                  className="px-3.5 py-2.5 rounded-xl text-xs font-medium"
+                  style={{
+                    backgroundColor: 'var(--status-danger-bg)',
+                    color: 'var(--status-danger-text)',
+                  }}
+                >
+                  {errorMsg}
+                </div>
+              )}
+
+              {infoMsg && (
+                <div
+                  className="px-3.5 py-2.5 rounded-xl text-xs font-medium"
+                  style={{
+                    backgroundColor: 'var(--status-success-bg)',
+                    color: 'var(--status-success-text)',
+                  }}
+                >
+                  {infoMsg}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={busy}
+                className="hr-btn-primary w-full py-2.5 text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {busy ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : mode === 'reset' ? (
+                  <KeyRound className="w-4 h-4" />
+                ) : null}
+                {busy
+                  ? mode === 'reset'
+                    ? t.auth.sendingResetLink
+                    : mode === 'signin'
+                    ? t.auth.signingIn
+                    : t.auth.creatingAccount
+                  : mode === 'reset'
+                  ? t.auth.sendResetLink
+                  : mode === 'signin'
+                  ? t.auth.signIn
+                  : t.auth.signUp}
+              </button>
+            </form>
+
+            {mode !== 'reset' && (
+              <>
+                <div className="relative py-1">
+                  <div className="absolute inset-0 flex items-center">
+                    <div className="w-full border-t" style={{ borderColor: 'var(--border-subtle)' }} />
+                  </div>
+                  <div className="relative flex justify-center text-[11px] ltr:uppercase ltr:tracking-wider rtl:tracking-normal">
+                    <span
+                      className="px-2.5 font-medium"
+                      style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-muted)' }}
+                    >
+                      {t.auth.orDivider}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => enterDemoMode('company')}
+                    className="hr-btn-secondary py-2.5 px-3 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--brand-accent)' }} />
+                    {t.auth.continueDemoCompany}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => enterDemoMode('individual')}
+                    className="hr-btn-secondary py-2.5 px-3 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <User className="w-3.5 h-3.5" style={{ color: 'var(--brand-accent)' }} />
+                    {t.auth.continueDemoIndividual}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {!isSupabaseConfigured() && (
+              <p className="text-[11px] text-center" style={{ color: 'var(--text-muted)' }}>
+                {t.common.demoModeBanner}
+              </p>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+};

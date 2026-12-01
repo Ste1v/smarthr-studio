@@ -1,0 +1,208 @@
+/* ==========================================================================
+   SmartHR Studio — Centralized Design System & Theme Tokens
+   All brand colors are strictly defined as CSS variables in this single file.
+   Switch between themes by setting [data-theme="macos-indigo"] or
+   [data-theme="emerald-navy"] on document.documentElement.
+   ========================================================================== */
+
+:root,
+[data-theme='macos-indigo'] {
+  /* Surfaces */
+  --bg-app: #f5f6ff;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #f9faff;
+  --bg-subtle: #eef0ff;
+  --bg-sidebar: #ffffff;
+  --bg-topbar: rgba(255, 255, 255, 0.85);
+
+  /* Sidebar specific */
+  --sidebar-text: #3d4166;
+  --sidebar-text-muted: #8287ab;
+  --sidebar-border: #e6e8f8;
+  --sidebar-active-bg: #eef0ff;
+  --sidebar-active-text: #2e2a85;
+  --sidebar-hover-bg: #f5f6ff;
+
+  /* Typography */
+  --text-primary: #14162e;
+  --text-secondary: #585d82;
+  --text-muted: #898eb2;
+
+  /* Brand */
+  --brand-primary: #2e2a85;
+  --brand-primary-hover: #221e68;
+  --brand-primary-soft: #eae9fc;
+  --brand-accent: #5b56d6;
+  --brand-on-primary: #ffffff;
+
+  /* Borders & Shadows */
+  --border-subtle: #e4e6f5;
+  --border-strong: #cdd1ec;
+  --shadow-card: 0 1px 2px rgba(20, 22, 46, 0.04), 0 4px 14px rgba(46, 42, 133, 0.04);
+  --shadow-elevated: 0 10px 30px rgba(46, 42, 133, 0.09);
+
+  /* Status */
+  --status-success-bg: #ecfdf5;
+  --status-success-text: #047857;
+  --status-warning-bg: #fffbeb;
+  --status-warning-text: #b45309;
+  --status-danger-bg: #fef2f2;
+  --status-danger-text: #b91c1c;
+  --status-info-bg: #eef2ff;
+  --status-info-text: #3730a3;
+
+  /* Charts */
+  --chart-1: #2e2a85;
+  --chart-2: #5b56d6;
+  --chart-3: #8b87f5;
+  --chart-4: #10b981;
+}
+
+[data-theme='emerald-navy'] {
+  /* Surfaces */
+  --bg-app: #f3f7fa;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #f8fbfd;
+  --bg-subtle: #e6f7f1;
+  --bg-sidebar: #0b1f3a;
+  --bg-topbar: rgba(255, 255, 255, 0.9);
+
+  /* Sidebar specific */
+  --sidebar-text: #e2e8f0;
+  --sidebar-text-muted: #94a3b8;
+  --sidebar-border: #173054;
+  --sidebar-active-bg: rgba(16, 185, 129, 0.16);
+  --sidebar-active-text: #34d399;
+  --sidebar-hover-bg: rgba(255, 255, 255, 0.06);
+
+  /* Typography */
+  --text-primary: #0b1f3a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  /* Brand */
+  --brand-primary: #0b1f3a;
+  --brand-primary-hover: #133159;
+  --brand-primary-soft: #e6f7f1;
+  --brand-accent: #10b981;
+  --brand-on-primary: #ffffff;
+
+  /* Borders & Shadows */
+  --border-subtle: #dce6ef;
+  --border-strong: #b8cadb;
+  --shadow-card: 0 1px 2px rgba(11, 31, 58, 0.05), 0 4px 14px rgba(11, 31, 58, 0.04);
+  --shadow-elevated: 0 12px 30px rgba(11, 31, 58, 0.12);
+
+  /* Status */
+  --status-success-bg: #e6f7f1;
+  --status-success-text: #047857;
+  --status-warning-bg: #fffbeb;
+  --status-warning-text: #b45309;
+  --status-danger-bg: #fef2f2;
+  --status-danger-text: #b91c1c;
+  --status-info-bg: #e8f1fb;
+  --status-info-text: #0b1f3a;
+
+  /* Charts */
+  --chart-1: #0b1f3a;
+  --chart-2: #10b981;
+  --chart-3: #34d399;
+  --chart-4: #3b82f6;
+}
+
+/* Base layout defaults */
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+html,
+body {
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: 'Inter', 'IBM Plex Sans Arabic', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html[dir='rtl'],
+html[dir='rtl'] body {
+  font-family: 'IBM Plex Sans Arabic', 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Clean macOS-inspired card & button helpers */
+.hr-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+}
+
+.hr-btn-primary {
+  background-color: var(--brand-primary);
+  color: var(--brand-on-primary);
+  border-radius: 11px;
+  font-weight: 500;
+  transition: background-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+}
+
+.hr-btn-primary:hover:not(:disabled) {
+  background-color: var(--brand-primary-hover);
+}
+
+.hr-btn-primary:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.hr-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.hr-btn-secondary {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  font-weight: 500;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.hr-btn-secondary:hover:not(:disabled) {
+  background-color: var(--bg-surface-hover);
+  border-color: var(--border-strong);
+}
+
+.hr-input {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hr-input:focus {
+  outline: none;
+  border-color: var(--brand-accent);
+  box-shadow: 0 0 0 3px var(--brand-primary-soft);
+}
+
+/* Subtle custom scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}

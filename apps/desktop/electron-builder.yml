@@ -1,0 +1,35 @@
+appId: com.smarthr.studio
+productName: SmartHR Studio
+copyright: Copyright © 2026 SmartHR Studio
+electronVersion: "35.7.5"
+
+directories:
+  output: release
+
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: SmartHR-Studio-Setup.exe
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+
+mac:
+  category: public.app-category.business
+  identity: null
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+  artifactName: SmartHR-Studio-${arch}.dmg

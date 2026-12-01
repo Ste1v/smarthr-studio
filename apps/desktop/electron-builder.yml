@@ -2,6 +2,7 @@ appId: com.smarthr.studio
 productName: SmartHR Studio
 copyright: Copyright © 2026 SmartHR Studio
 electronVersion: "35.7.5"
+afterPack: electron/afterPack.cjs
 
 directories:
   output: release

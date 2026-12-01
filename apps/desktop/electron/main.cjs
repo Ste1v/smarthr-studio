@@ -27,6 +27,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      additionalArguments: [`--smarthr-version=${app.getVersion()}`],
     },
   });
 

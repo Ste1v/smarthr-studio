@@ -37,7 +37,7 @@ export const AuthScreen: React.FC = () => {
         await resetPassword(email.trim());
         setInfoMsg(t.auth.resetLinkSent);
       } else if (mode === 'signin') {
-        await signIn(email.trim(), password);
+        await signIn(email.trim(), password, role);
       } else {
         const res = await signUp({
           email: email.trim(),
@@ -53,7 +53,19 @@ export const AuthScreen: React.FC = () => {
         }
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Authentication failed.');
+      const rawMsg =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err && 'message' in err
+            ? String((err as { message: unknown }).message)
+            : 'Authentication failed.';
+      if (rawMsg === 'WRONG_ROLE_COMPANY') {
+        setErrorMsg(t.auth.wrongAccountTypeCompany);
+      } else if (rawMsg === 'WRONG_ROLE_INDIVIDUAL') {
+        setErrorMsg(t.auth.wrongAccountTypeIndividual);
+      } else {
+        setErrorMsg(rawMsg || 'Authentication failed.');
+      }
     } finally {
       setBusy(false);
     }
@@ -137,66 +149,72 @@ export const AuthScreen: React.FC = () => {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              {mode === 'signup' && (
-                <>
-                  {/* Account Type Picker */}
-                  <div className="space-y-2">
-                    <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                      {t.auth.accountType}
-                    </label>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => setRole('company')}
-                        className="p-3 rounded-xl border text-start transition-all cursor-pointer space-y-1"
+              {(mode === 'signin' || mode === 'signup') && (
+                /* Account Type Picker */
+                <div className="space-y-2">
+                  <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                    {t.auth.accountType}
+                  </label>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setRole('company')}
+                      className="p-3 rounded-xl border text-start transition-all cursor-pointer space-y-1"
+                      style={{
+                        backgroundColor:
+                          role === 'company' ? 'var(--brand-primary-soft)' : 'var(--bg-surface)',
+                        borderColor:
+                          role === 'company' ? 'var(--brand-primary)' : 'var(--border-subtle)',
+                      }}
+                    >
+                      <Building2
+                        className="w-4 h-4"
                         style={{
-                          backgroundColor:
-                            role === 'company' ? 'var(--brand-primary-soft)' : 'var(--bg-surface)',
-                          borderColor:
-                            role === 'company' ? 'var(--brand-primary)' : 'var(--border-subtle)',
+                          color: role === 'company' ? 'var(--brand-primary)' : 'var(--text-muted)',
                         }}
-                      >
-                        <Building2
-                          className="w-4 h-4"
-                          style={{
-                            color: role === 'company' ? 'var(--brand-primary)' : 'var(--text-muted)',
-                          }}
-                        />
-                        <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-                          {t.auth.companyAccount}
-                        </div>
+                      />
+                      <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                        {t.auth.companyAccount}
+                      </div>
+                      {mode === 'signup' && (
                         <div className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
                           {t.auth.companyAccountDesc}
                         </div>
-                      </button>
+                      )}
+                    </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setRole('individual')}
-                        className="p-3 rounded-xl border text-start transition-all cursor-pointer space-y-1"
+                    <button
+                      type="button"
+                      onClick={() => setRole('individual')}
+                      className="p-3 rounded-xl border text-start transition-all cursor-pointer space-y-1"
+                      style={{
+                        backgroundColor:
+                          role === 'individual' ? 'var(--brand-primary-soft)' : 'var(--bg-surface)',
+                        borderColor:
+                          role === 'individual' ? 'var(--brand-primary)' : 'var(--border-subtle)',
+                      }}
+                    >
+                      <User
+                        className="w-4 h-4"
                         style={{
-                          backgroundColor:
-                            role === 'individual' ? 'var(--brand-primary-soft)' : 'var(--bg-surface)',
-                          borderColor:
-                            role === 'individual' ? 'var(--brand-primary)' : 'var(--border-subtle)',
+                          color: role === 'individual' ? 'var(--brand-primary)' : 'var(--text-muted)',
                         }}
-                      >
-                        <User
-                          className="w-4 h-4"
-                          style={{
-                            color: role === 'individual' ? 'var(--brand-primary)' : 'var(--text-muted)',
-                          }}
-                        />
-                        <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-                          {t.auth.individualAccount}
-                        </div>
+                      />
+                      <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                        {t.auth.individualAccount}
+                      </div>
+                      {mode === 'signup' && (
                         <div className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
                           {t.auth.individualAccountDesc}
                         </div>
-                      </button>
-                    </div>
+                      )}
+                    </button>
                   </div>
+                </div>
+              )}
 
+              {mode === 'signup' && (
+                <>
                   <div className="space-y-1.5">
                     <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                       {t.auth.fullName}

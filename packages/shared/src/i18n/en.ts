@@ -136,6 +136,8 @@ export const en = {
     emailConfirmErrorTitle: 'Could Not Verify Link',
     emailConfirmErrorDesc: 'This confirmation link may be invalid, expired, or already used. Try signing in directly from the SmartHR Studio Desktop App.',
     emailConfirmNoTokenDesc: 'No confirmation token was found in this link. If you already clicked your confirmation email, try signing in from the SmartHR Studio Desktop App.',
+    wrongAccountTypeCompany: 'This email belongs to a Company account. Please select "Company Workspace" to sign in.',
+    wrongAccountTypeIndividual: 'This email belongs to an Individual account. Please select "Individual Workspace" to sign in.',
   },
   desktop: {
     navDashboard: 'Dashboard',
@@ -287,6 +289,26 @@ export const en = {
     loadDemoData: 'Load Demo Data',
     loadingDemoData: 'Loading demo data...',
     demoDataLoaded: 'Demo data loaded successfully!',
+
+    // Individual: Browse Jobs & Company Search
+    navBrowseJobs: 'Browse Jobs',
+    browseJobsTitle: 'Browse Jobs & Companies',
+    browseJobsSubtitle: 'Discover the latest open roles, search companies by name, and apply directly.',
+    searchCompaniesLabel: 'Search Companies by Name',
+    searchCompaniesPlaceholder: 'Type company name or industry...',
+    searchJobsLabel: 'Search Jobs',
+    searchJobsPlaceholder: 'Search by job title, department, or location...',
+    allCompanies: 'All Companies',
+    matchingCompanies: 'Companies',
+    openRolesCount: 'open roles',
+    latestJobsTitle: 'Latest Published Jobs',
+    applyNowBtn: 'Apply Now',
+    quickApplyTitle: 'Apply to Role',
+    quickApplySubmit: 'Submit Application',
+    quickApplySuccess: 'Application submitted successfully! The company can now screen your CV.',
+    noJobsFound: 'No matching active jobs found right now.',
+    noCompaniesFound: 'No companies match your search.',
+    openExternalApply: 'Open Web Apply Page',
   },
 };
 

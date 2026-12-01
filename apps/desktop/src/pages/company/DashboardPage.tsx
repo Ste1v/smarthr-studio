@@ -233,7 +233,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             {t.desktop.navDashboard}
           </h1>
           <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-            {company?.name} · {t.desktop.companyPortal}
+            {company?.name ? `${company.name} · ${t.desktop.companyPortal}` : t.desktop.companyPortal}
           </p>
         </div>
 

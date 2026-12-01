@@ -47,12 +47,22 @@ jobs:
           VITE_WEB_APP_URL: ${{ secrets.VITE_WEB_APP_URL }}
         run: npm run dist:mac
 
-      - name: Upload Release Artifacts to GitHub Release
+      - name: Upload Windows Installer to GitHub Release
         uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') && matrix.os == 'windows-latest'
         with:
+          fail_on_unmatched_files: false
           files: |
             apps/desktop/release/*.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload macOS Installer to GitHub Release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/') && matrix.os == 'macos-latest'
+        with:
+          fail_on_unmatched_files: false
+          files: |
             apps/desktop/release/*.dmg
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -7,7 +7,11 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+];
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -30,37 +34,111 @@ function safeParseJson<T>(raw: string): T {
   return JSON.parse(cleaned) as T;
 }
 
-async function callGemini(prompt: string, expectJson: boolean, apiKey: string): Promise<string> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+async function tryGenerateWithModel(
+  model: string,
+  prompt: string,
+  expectJson: boolean,
+  apiKey: string
+): Promise<{ text?: string; error?: string; retryable: boolean }> {
+  const cleanModel = model.replace(/^models\//, '');
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${cleanModel}:generateContent`;
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey,
-    },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.3,
-        ...(expectJson ? { responseMimeType: 'application/json' } : {}),
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
       },
-    }),
-  });
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.3,
+          ...(expectJson ? { responseMimeType: 'application/json' } : {}),
+        },
+      }),
+      signal: AbortSignal.timeout(9000),
+    });
 
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 300)}`);
+    if (!res.ok) {
+      const errText = await res.text();
+      return {
+        error: `${cleanModel}(${res.status}): ${errText.slice(0, 180)}`,
+        retryable: [400, 404, 429, 500, 502, 503].includes(res.status),
+      };
+    }
+
+    const data = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) {
+      return { error: `${cleanModel}: empty response`, retryable: true };
+    }
+    return { text: text.trim(), retryable: false };
+  } catch (err) {
+    return {
+      error: `${cleanModel}: ${err instanceof Error ? err.message : String(err)}`,
+      retryable: true,
+    };
+  }
+}
+
+async function discoverActiveGeminiModels(apiKey: string): Promise<string[]> {
+  try {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+      headers: { 'x-goog-api-key': apiKey },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+    };
+    const eligible = (data.models || [])
+      .filter(
+        (m) =>
+          m.name &&
+          Array.isArray(m.supportedGenerationMethods) &&
+          m.supportedGenerationMethods.includes('generateContent') &&
+          /gemini/i.test(m.name)
+      )
+      .map((m) => m.name!.replace(/^models\//, ''));
+
+    // Prefer lite/flash models first for low latency
+    return eligible.sort((a, b) => {
+      const score = (n: string) =>
+        (/lite/i.test(n) ? 0 : /flash/i.test(n) ? 1 : 2) + (/-(exp|preview)/i.test(n) ? 0.5 : 0);
+      return score(a) - score(b);
+    });
+  } catch {
+    return [];
+  }
+}
+
+async function callGemini(prompt: string, expectJson: boolean, apiKey: string): Promise<string> {
+  const errors: string[] = [];
+  const tried = new Set<string>();
+
+  for (const model of GEMINI_MODELS) {
+    tried.add(model);
+    const attempt = await tryGenerateWithModel(model, prompt, expectJson, apiKey);
+    if (attempt.text) return attempt.text;
+    if (attempt.error) errors.push(attempt.error);
+    if (!attempt.retryable) break;
   }
 
-  const data = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  };
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) {
-    throw new Error('Empty response from Gemini API');
+  // Dynamic fallback: query active models for this API key if static list missed or was overloaded
+  const discovered = await discoverActiveGeminiModels(apiKey);
+  for (const model of discovered) {
+    if (tried.has(model)) continue;
+    tried.add(model);
+    const attempt = await tryGenerateWithModel(model, prompt, expectJson, apiKey);
+    if (attempt.text) return attempt.text;
+    if (attempt.error) errors.push(attempt.error);
+    if (errors.length >= 6) break;
   }
-  return text.trim();
+
+  throw new Error(`Gemini API unavailable: ${errors.join(' | ').slice(0, 700)}`);
 }
 
 Deno.serve(async (req: Request) => {

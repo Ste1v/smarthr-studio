@@ -23,6 +23,7 @@ import { ScreeningPage } from '../pages/company/ScreeningPage';
 import { PerformancePage } from '../pages/company/PerformancePage';
 import { SettingsPage } from '../pages/company/SettingsPage';
 import { SelfEvaluatorPage } from '../pages/individual/SelfEvaluatorPage';
+import { BrowseJobsPage } from '../pages/individual/BrowseJobsPage';
 
 declare global {
   interface Window {
@@ -52,6 +53,7 @@ export const AppShell: React.FC = () => {
       ]
     : [
         { id: 'self-eval', label: t.desktop.navSelfEvaluator, icon: FileSearch },
+        { id: 'browse-jobs', label: t.desktop.navBrowseJobs, icon: Briefcase },
         { id: 'settings', label: t.desktop.navSettings, icon: Settings },
       ];
 
@@ -204,6 +206,7 @@ export const AppShell: React.FC = () => {
           ) : (
             <>
               {activeTab === 'self-eval' && <SelfEvaluatorPage />}
+              {activeTab === 'browse-jobs' && <BrowseJobsPage />}
               {activeTab === 'settings' && <SettingsPage />}
             </>
           )}

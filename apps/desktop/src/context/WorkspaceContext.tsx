@@ -30,7 +30,7 @@ interface WorkspaceContextValue {
   reviews: PerformanceReview[];
   individualEvaluations: IndividualCVEvaluation[];
 
-  signIn: (email: string, password: string) => Promise<void>;
+  signIn: (email: string, password: string, expectedRole?: AccountRole) => Promise<void>;
   signUp: (params: {
     email: string;
     password: string;
@@ -327,14 +327,14 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     await loadSupabaseData(profile);
   }, [isDemoSession, profile, loadSupabaseData]);
 
-  const signIn = async (email: string, password: string) => {
+  const signIn = async (email: string, password: string, expectedRole?: AccountRole) => {
     const supabase = getSupabaseClient();
     if (!supabase) {
       throw new Error('Supabase is not configured. Use .env or Try Instant Demo below.');
     }
 
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) throw error;
+    if (error) throw new Error(error.message || 'Authentication failed.');
     if (!data.user) throw new Error('Authentication failed.');
 
     let { data: profData, error: profErr } = await supabase
@@ -343,7 +343,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       .eq('id', data.user.id)
       .maybeSingle();
 
-    if (profErr) throw profErr;
+    if (profErr) throw new Error(profErr.message || 'Could not load user profile.');
 
     if (!profData) {
       const meta = (data.user.user_metadata || {}) as Record<string, string | undefined>;
@@ -353,15 +353,22 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         p_company_name: meta.company_name || '',
         p_industry: meta.industry || '',
       });
-      if (onboardErr) throw onboardErr;
+      if (onboardErr) throw new Error(onboardErr.message || 'Could not complete account setup.');
       profData = onboarded;
     }
 
     if (!profData) throw new Error('Profile not found. Please sign up first.');
 
+    const prof = profData as Profile;
+    if (expectedRole && prof.role !== expectedRole) {
+      await supabase.auth.signOut({ scope: 'local' });
+      throw new Error(
+        prof.role === 'company' ? 'WRONG_ROLE_COMPANY' : 'WRONG_ROLE_INDIVIDUAL'
+      );
+    }
+
     writeDemoStore(null);
     setIsDemoSession(false);
-    const prof = profData as Profile;
     setProfile(prof);
     await loadSupabaseData(prof);
   };

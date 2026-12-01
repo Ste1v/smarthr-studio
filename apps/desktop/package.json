@@ -1,6 +1,6 @@
 {
   "name": "@smarthr/desktop",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "description": "SmartHR Studio Desktop App for Windows and macOS",
   "author": "SmartHR Studio",
@@ -10,7 +10,7 @@
     "dev": "concurrently -k \"npm run dev:renderer\" \"wait-on http://localhost:5174 && electron .\"",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "dist:mac": "npm run build && electron-builder --mac dmg --publish never",
+    "dist:mac": "npm run build && electron-builder --mac dmg --arm64 --x64 --publish never",
     "dist:win": "npm run build && electron-builder --win nsis --publish never"
   },
   "dependencies": {

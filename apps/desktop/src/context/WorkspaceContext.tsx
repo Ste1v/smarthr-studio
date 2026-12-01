@@ -9,6 +9,7 @@ import {
   useI18n,
   type AccountRole,
   type Application,
+  type ApplicationStatus,
   type Company,
   type Employee,
   type IndividualCVEvaluation,
@@ -63,6 +64,7 @@ interface WorkspaceContextValue {
   }) => Promise<void>;
   analyzeApplicationWithAI: (app: Application) => Promise<void>;
   analyzeAllUnscored: () => Promise<void>;
+  updateApplicationStatus: (appId: string, status: ApplicationStatus) => Promise<void>;
   hireApplication: (app: Application) => Promise<void>;
 
   addEmployee: (input: {
@@ -674,6 +676,21 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   };
 
+  const updateApplicationStatus = async (appId: string, status: ApplicationStatus) => {
+    if (isDemoSession) {
+      const next = applications.map((a) => (a.id === appId ? { ...a, status } : a));
+      setApplications(next);
+      persistDemo({ applications: next });
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    const { error } = await supabase.from('applications').update({ status }).eq('id', appId);
+    if (error) throw error;
+    setApplications((prev) => prev.map((a) => (a.id === appId ? { ...a, status } : a)));
+  };
+
   const hireApplication = async (app: Application) => {
     if (!company) return;
     const matchedJob = jobs.find((j) => j.id === app.job_id);
@@ -1064,6 +1081,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         addLocalApplication,
         analyzeApplicationWithAI,
         analyzeAllUnscored,
+        updateApplicationStatus,
         hireApplication,
         addEmployee,
         savePerformanceReview,

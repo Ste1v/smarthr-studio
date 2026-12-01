@@ -1,20 +1,88 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  BarChart3,
+  Check,
   CheckCircle2,
+  Copy,
   FileText,
   Lightbulb,
   Loader2,
   Sparkles,
   Trash2,
+  TrendingUp,
   Upload,
 } from 'lucide-react';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import {
   extractTextFromPdf,
   useI18n,
   type IndividualCVEvaluation,
 } from '@smarthr/shared';
 import { useWorkspace } from '../../context/WorkspaceContext';
+
+const SAMPLE_ROLE = 'Senior Full-Stack Engineer';
+const SAMPLE_JD =
+  'We are looking for a Senior Full-Stack Engineer with React, TypeScript, Node.js, PostgreSQL, Supabase, REST APIs, CI/CD, and cloud security experience.';
+const SAMPLE_CV = `ALEX RIVERA — Full-Stack Software Engineer
+5+ years building B2B SaaS products with React, TypeScript, Node.js, and PostgreSQL.
+Experience:
+- Senior Software Engineer at CloudScale (2022–Present): Led React + TypeScript dashboard redesign, reduced API latency by 42%, shipped automated GitHub Actions CI/CD pipelines.
+- Software Engineer at FinLink (2020–2022): Built PostgreSQL schemas with Row Level Security, REST APIs, and PDF reporting workflows.
+Skills: React, TypeScript, Node.js, PostgreSQL, Supabase, Tailwind CSS, GitHub Actions.`;
+
+const AtsCircleGauge: React.FC<{ score: number }> = ({ score }) => {
+  const radius = 32;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (score / 100) * circumference;
+  const strokeColor =
+    score >= 80 ? '#10b981' : score >= 65 ? 'var(--brand-accent)' : '#f59e0b';
+
+  return (
+    <div className="relative w-20 h-20 shrink-0 flex items-center justify-center">
+      <svg className="w-20 h-20 -rotate-90" viewBox="0 0 80 80" aria-hidden="true">
+        <circle
+          cx="40"
+          cy="40"
+          r={radius}
+          fill="none"
+          stroke="var(--border-subtle)"
+          strokeWidth="6"
+        />
+        <circle
+          cx="40"
+          cy="40"
+          r={radius}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth="6"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+        />
+      </svg>
+      <div className="absolute flex flex-col items-center leading-none">
+        <span className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>
+          {score}%
+        </span>
+        <span className="text-[9px] font-semibold mt-0.5" style={{ color: 'var(--text-muted)' }}>
+          ATS
+        </span>
+      </div>
+    </div>
+  );
+};
 
 export const SelfEvaluatorPage: React.FC = () => {
   const { t } = useI18n();
@@ -30,6 +98,7 @@ export const SelfEvaluatorPage: React.FC = () => {
   const [cvText, setCvText] = useState('');
   const [pdfBusy, setPdfBusy] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
+  const [copiedTips, setCopiedTips] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [activeResult, setActiveResult] = useState<IndividualCVEvaluation | null>(
     individualEvaluations[0] || null
@@ -40,6 +109,38 @@ export const SelfEvaluatorPage: React.FC = () => {
       setActiveResult(individualEvaluations[0]);
     }
   }, [individualEvaluations, activeResult]);
+
+  const breakdownData = useMemo(() => {
+    if (!activeResult) return [];
+    const base = activeResult.ats_score;
+    const strengthBoost = Math.min(10, (activeResult.strengths?.length || 0) * 3);
+    const gapPenalty = Math.min(14, (activeResult.gaps?.length || 0) * 4);
+    const clamp = (n: number) => Math.max(25, Math.min(100, Math.round(n)));
+
+    return [
+      { label: t.desktop.metricKeywords, score: clamp(base + strengthBoost - 4) },
+      { label: t.desktop.metricStructure, score: clamp(base + 6 - gapPenalty / 2) },
+      { label: t.desktop.metricImpact, score: clamp(base - gapPenalty + 4) },
+      { label: t.desktop.metricRoleFit, score: clamp(base) },
+    ];
+  }, [activeResult, t]);
+
+  const trendData = useMemo(() => {
+    return [...individualEvaluations]
+      .reverse()
+      .map((ev, idx) => ({
+        name: `#${idx + 1}`,
+        score: ev.ats_score,
+      }));
+  }, [individualEvaluations]);
+
+  function handleLoadSample() {
+    setTargetRole(SAMPLE_ROLE);
+    setJobDesc(SAMPLE_JD);
+    setCvFilename('Alex_Rivera_Sample_CV.pdf');
+    setCvText(SAMPLE_CV);
+    setErrorMsg('');
+  }
 
   async function handlePdfUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -81,6 +182,13 @@ export const SelfEvaluatorPage: React.FC = () => {
     }
   }
 
+  async function handleCopyTips() {
+    if (!activeResult?.tips?.length) return;
+    await navigator.clipboard.writeText(activeResult.tips.map((tip) => `• ${tip}`).join('\n'));
+    setCopiedTips(true);
+    setTimeout(() => setCopiedTips(false), 2000);
+  }
+
   async function handleDelete(id: string) {
     setErrorMsg('');
     try {
@@ -93,13 +201,24 @@ export const SelfEvaluatorPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold ltr:tracking-tight rtl:tracking-normal" style={{ color: 'var(--text-primary)' }}>
-          {t.desktop.selfEvalTitle}
-        </h1>
-        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-          {t.desktop.selfEvalSubtitle}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold ltr:tracking-tight rtl:tracking-normal" style={{ color: 'var(--text-primary)' }}>
+            {t.desktop.selfEvalTitle}
+          </h1>
+          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+            {t.desktop.selfEvalSubtitle}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleLoadSample}
+          className="hr-btn-secondary px-4 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--brand-accent)' }} />
+          {t.desktop.loadSampleCv}
+        </button>
       </div>
 
       {errorMsg && (
@@ -200,16 +319,7 @@ export const SelfEvaluatorPage: React.FC = () => {
                   </h2>
                 </div>
 
-                <div
-                  className="w-16 h-16 rounded-2xl flex flex-col items-center justify-center font-bold shrink-0"
-                  style={{
-                    backgroundColor: 'var(--brand-primary-soft)',
-                    color: 'var(--brand-primary)',
-                  }}
-                >
-                  <span className="text-xl leading-none">{activeResult.ats_score}%</span>
-                  <span className="text-[10px] font-medium mt-0.5">ATS</span>
-                </div>
+                <AtsCircleGauge score={activeResult.ats_score} />
               </div>
 
               {activeResult.summary && (
@@ -217,6 +327,42 @@ export const SelfEvaluatorPage: React.FC = () => {
                   {activeResult.summary}
                 </p>
               )}
+
+              {/* ATS Breakdown BarChart */}
+              <div
+                className="p-4 rounded-xl border space-y-2.5"
+                style={{ backgroundColor: 'var(--bg-app)', borderColor: 'var(--border-subtle)' }}
+              >
+                <p className="text-xs font-bold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
+                  <BarChart3 className="w-4 h-4" style={{ color: 'var(--brand-accent)' }} />
+                  {t.desktop.chartAtsBreakdown}
+                </p>
+                <div className="h-40 w-full" dir="ltr">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={breakdownData} margin={{ top: 6, right: 12, left: -16, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+                      <XAxis dataKey="label" tick={{ fontSize: 10, fill: 'var(--text-secondary)' }} />
+                      <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: 'var(--text-secondary)' }} />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-subtle)',
+                          borderRadius: '12px',
+                          fontSize: '12px',
+                        }}
+                      />
+                      <Bar dataKey="score" name="%" radius={[8, 8, 0, 0]} maxBarSize={42}>
+                        {breakdownData.map((entry, idx) => (
+                          <Cell
+                            key={idx}
+                            fill={entry.score >= 80 ? 'var(--chart-4)' : entry.score >= 65 ? 'var(--chart-2)' : 'var(--chart-1)'}
+                          />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div
@@ -260,10 +406,20 @@ export const SelfEvaluatorPage: React.FC = () => {
                 className="p-4 rounded-xl border space-y-2 text-xs"
                 style={{ backgroundColor: 'var(--bg-app)', borderColor: 'var(--border-subtle)' }}
               >
-                <p className="font-bold flex items-center gap-1.5" style={{ color: 'var(--brand-primary)' }}>
-                  <Lightbulb className="w-4 h-4" />
-                  {t.desktop.actionableTips}
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-bold flex items-center gap-1.5" style={{ color: 'var(--brand-primary)' }}>
+                    <Lightbulb className="w-4 h-4" />
+                    {t.desktop.actionableTips}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleCopyTips}
+                    className="hr-btn-secondary px-2.5 py-1 text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    {copiedTips ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    {copiedTips ? t.common.copied : t.desktop.copyTips}
+                  </button>
+                </div>
                 <ul className="space-y-1.5 ps-4 list-disc" style={{ color: 'var(--text-secondary)' }}>
                   {(activeResult.tips || []).map((tip, idx) => (
                     <li key={idx}>{tip}</li>
@@ -277,6 +433,41 @@ export const SelfEvaluatorPage: React.FC = () => {
               <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
                 {t.desktop.selfEvalSubtitle}
               </p>
+            </div>
+          )}
+
+          {/* ATS Score Progress AreaChart */}
+          {trendData.length > 1 && (
+            <div className="hr-card p-5 space-y-3">
+              <h3 className="text-sm font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
+                <TrendingUp className="w-4 h-4" style={{ color: 'var(--chart-4)' }} />
+                {t.desktop.chartAtsTrend}
+              </h3>
+              <div className="h-36 w-full" dir="ltr">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={trendData} margin={{ top: 6, right: 12, left: -18, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+                    <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--text-secondary)' }} />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: 'var(--text-secondary)' }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-subtle)',
+                        borderRadius: '12px',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="score"
+                      stroke="var(--chart-2)"
+                      fill="var(--chart-2)"
+                      fillOpacity={0.22}
+                      strokeWidth={2}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           )}
 

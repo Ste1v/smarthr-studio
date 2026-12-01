@@ -151,6 +151,15 @@ export const en = {
     quickActionsTitle: 'Quick Actions',
     openScreening: 'Screen Incoming CVs',
     createNewJob: 'Post a New Job',
+    chartStageFunnel: 'Hiring Pipeline by Stage',
+    chartScoreDist: 'AI Match Score Distribution',
+    chartDeptPerf: 'Department Performance Avg (1–5)',
+    chartTeamCompetency: 'Company Competency Profile',
+    kpiNewUnscreened: 'unscored',
+    kpiHighMatch: '≥80% match',
+    kpiHiredCount: 'hired',
+    kpiPromoReady: 'promotion-ready',
+    emptyWorkspaceCta: 'Your workspace is empty. Load realistic sample jobs, candidate CVs, employees, and performance reviews in one click.',
 
     // Jobs
     jobsSubtitle: 'Manage open roles and share direct apply links with candidates.',
@@ -190,6 +199,18 @@ export const en = {
     selectJob: 'Target Job',
     addCandidate: 'Add Candidate',
     hiredSuccess: 'Candidate hired and added to Performance Evaluation!',
+    chartTopCandidates: 'Candidate AI Match Comparison',
+    statusNew: 'New',
+    statusReviewed: 'Reviewed',
+    statusShortlisted: 'Shortlisted',
+    statusHired: 'Hired',
+    statusRejected: 'Rejected',
+    shortlistBtn: 'Shortlist',
+    rejectBtn: 'Reject',
+    previewCvBtn: 'Preview Text',
+    cvPreviewTitle: 'Candidate CV & Cover Note',
+    coverNoteLabel: 'Cover Note',
+    searchCandidatesPlaceholder: 'Search candidates by name, email, or skill...',
 
     // Performance
     performanceSubtitle: 'Evaluate employees across 4 core criteria and generate tailored AI growth advice.',
@@ -214,6 +235,12 @@ export const en = {
     performanceChartTitle: 'Competency Profile (1–5)',
     reviewHistoryTitle: 'Saved Reviews',
     noEmployeesYet: 'No employees yet. Hire a candidate from AI CV Screening or add one manually.',
+    chartTeamComparison: 'Team Performance Comparison (1–5)',
+    chartTrendTitle: 'Score History Trend',
+    copyAdvice: 'Copy Recommendation',
+    promoReadyBadge: 'Promotion-Ready',
+    solidPerformerBadge: 'Solid Performer',
+    coachingNeededBadge: 'Coaching Plan',
 
     // Individual
     selfEvalTitle: 'AI Self CV Evaluator',
@@ -228,6 +255,14 @@ export const en = {
     gapsToFix: 'Gaps & Errors to Fix',
     actionableTips: 'Actionable Improvement Tips',
     pastEvaluations: 'Saved Evaluation History',
+    loadSampleCv: 'Load Sample CV',
+    chartAtsBreakdown: 'ATS Readiness Breakdown',
+    chartAtsTrend: 'ATS Score Progress',
+    copyTips: 'Copy Tips',
+    metricKeywords: 'Keywords',
+    metricStructure: 'Structure',
+    metricImpact: 'Impact',
+    metricRoleFit: 'Role Fit',
 
     // Settings
     settingsSubtitle: 'Customize appearance, language, API preferences, and demo workspace data.',

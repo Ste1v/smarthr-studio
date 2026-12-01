@@ -1,6 +1,24 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Award, CheckCircle2, Loader2, Plus, Sparkles, Users, X } from 'lucide-react';
 import {
+  Award,
+  BarChart3,
+  Check,
+  CheckCircle2,
+  Copy,
+  Loader2,
+  Plus,
+  Sparkles,
+  TrendingUp,
+  Users,
+  X,
+} from 'lucide-react';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
   PolarAngleAxis,
   PolarGrid,
   PolarRadiusAxis,
@@ -8,6 +26,8 @@ import {
   RadarChart,
   ResponsiveContainer,
   Tooltip,
+  XAxis,
+  YAxis,
 } from 'recharts';
 import { useI18n } from '@smarthr/shared';
 import { useWorkspace } from '../../context/WorkspaceContext';
@@ -30,6 +50,7 @@ export const PerformancePage: React.FC = () => {
   const [initiative, setInitiative] = useState(4);
   const [notes, setNotes] = useState('');
   const [aiAdvice, setAiAdvice] = useState<string>('');
+  const [copiedAdvice, setCopiedAdvice] = useState(false);
   const [saving, setSaving] = useState(false);
   const [generatingAi, setGeneratingAi] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
@@ -84,6 +105,28 @@ export const PerformancePage: React.FC = () => {
     }
   }, [selectedEmpId, employeeReviews.length]);
 
+  const teamComparisonData = useMemo(() => {
+    return employees
+      .map((emp) => {
+        const latest = reviews.find((r) => r.employee_id === emp.id);
+        return {
+          id: emp.id,
+          name: emp.full_name.length > 14 ? `${emp.full_name.slice(0, 14)}…` : emp.full_name,
+          score: latest ? Number(latest.overall_score) : 0,
+        };
+      })
+      .filter((item) => item.score > 0);
+  }, [employees, reviews]);
+
+  const trendData = useMemo(() => {
+    return [...employeeReviews]
+      .reverse()
+      .map((r) => ({
+        period: r.period_label,
+        score: Number(r.overall_score),
+      }));
+  }, [employeeReviews]);
+
   const radarData = [
     { metric: t.desktop.criteriaKpiShort, score: kpi, fullMark: 5 },
     { metric: t.desktop.criteriaCommitmentShort, score: commitment, fullMark: 5 },
@@ -91,7 +134,31 @@ export const PerformancePage: React.FC = () => {
     { metric: t.desktop.criteriaInitiativeShort, score: initiative, fullMark: 5 },
   ];
 
-  const currentAvg = ((kpi + commitment + teamwork + initiative) / 4).toFixed(2);
+  const currentAvg = Number(((kpi + commitment + teamwork + initiative) / 4).toFixed(2));
+
+  const tierBadge = (score: number) => {
+    if (score >= 4.2) {
+      return {
+        label: t.desktop.promoReadyBadge,
+        bg: 'var(--status-success-bg)',
+        text: 'var(--status-success-text)',
+      };
+    }
+    if (score >= 3.4) {
+      return {
+        label: t.desktop.solidPerformerBadge,
+        bg: 'var(--status-info-bg)',
+        text: 'var(--status-info-text)',
+      };
+    }
+    return {
+      label: t.desktop.coachingNeededBadge,
+      bg: 'var(--status-warning-bg)',
+      text: 'var(--status-warning-text)',
+    };
+  };
+
+  const currentTier = tierBadge(currentAvg);
 
   async function handleSaveReview(e: React.FormEvent) {
     e.preventDefault();
@@ -136,6 +203,13 @@ export const PerformancePage: React.FC = () => {
     } finally {
       setGeneratingAi(false);
     }
+  }
+
+  async function handleCopyAdvice() {
+    if (!aiAdvice) return;
+    await navigator.clipboard.writeText(aiAdvice);
+    setCopiedAdvice(true);
+    setTimeout(() => setCopiedAdvice(false), 2000);
   }
 
   async function handleAddEmployee(e: React.FormEvent) {
@@ -199,6 +273,47 @@ export const PerformancePage: React.FC = () => {
         </div>
       )}
 
+      {/* Team Performance Comparison BarChart */}
+      {teamComparisonData.length > 0 && (
+        <div className="hr-card p-5 space-y-3">
+          <h2 className="text-sm font-semibold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
+            <BarChart3 className="w-4 h-4" style={{ color: 'var(--brand-accent)' }} />
+            {t.desktop.chartTeamComparison}
+          </h2>
+          <div className="h-44 w-full" dir="ltr">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={teamComparisonData} margin={{ top: 6, right: 12, left: -16, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+                <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} />
+                <YAxis domain={[0, 5]} tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                    borderRadius: '12px',
+                    fontSize: '12px',
+                  }}
+                />
+                <Bar dataKey="score" name={t.desktop.kpiAvgPerformance} radius={[8, 8, 0, 0]} maxBarSize={42}>
+                  {teamComparisonData.map((entry) => (
+                    <Cell
+                      key={entry.id}
+                      fill={
+                        entry.id === selectedEmpId
+                          ? 'var(--brand-primary)'
+                          : entry.score >= 4.2
+                          ? 'var(--chart-4)'
+                          : 'var(--chart-2)'
+                      }
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
+
       {employees.length === 0 ? (
         <div className="hr-card p-12 text-center space-y-3">
           <Users className="w-9 h-9 mx-auto opacity-40" />
@@ -213,10 +328,11 @@ export const PerformancePage: React.FC = () => {
             <p className="text-xs font-semibold px-1" style={{ color: 'var(--text-secondary)' }}>
               {t.desktop.selectEmployee} ({employees.length})
             </p>
-            <div className="space-y-2 max-h-[540px] overflow-y-auto">
+            <div className="space-y-2 max-h-[560px] overflow-y-auto">
               {employees.map((emp) => {
                 const active = emp.id === selectedEmpId;
                 const latest = reviews.find((r) => r.employee_id === emp.id);
+                const empTier = latest ? tierBadge(Number(latest.overall_score)) : null;
                 return (
                   <button
                     key={emp.id}
@@ -228,17 +344,25 @@ export const PerformancePage: React.FC = () => {
                       borderColor: active ? 'var(--brand-primary)' : 'var(--border-subtle)',
                     }}
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 space-y-1">
                       <p className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
                         {emp.full_name}
                       </p>
                       <p className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>
                         {emp.role_title} · {emp.department}
                       </p>
+                      {empTier && (
+                        <span
+                          className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                          style={{ backgroundColor: empTier.bg, color: empTier.text }}
+                        >
+                          {empTier.label}
+                        </span>
+                      )}
                     </div>
                     {latest && (
                       <span
-                        className="px-2 py-0.5 rounded-lg text-xs font-bold shrink-0"
+                        className="px-2.5 py-1 rounded-lg text-xs font-bold shrink-0"
                         style={{
                           backgroundColor: 'var(--bg-surface)',
                           color: 'var(--brand-primary)',
@@ -256,10 +380,9 @@ export const PerformancePage: React.FC = () => {
           {/* Evaluation Workspace */}
           {selectedEmployee && (
             <div className="lg:col-span-8 space-y-5">
-              {/* Top Row: Scoring Form + Radar Chart */}
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
                 <form onSubmit={handleSaveReview} className="hr-card p-6 space-y-4">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-start justify-between gap-2">
                     <div>
                       <h2 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
                         {selectedEmployee.full_name}
@@ -268,15 +391,25 @@ export const PerformancePage: React.FC = () => {
                         {selectedEmployee.role_title}
                       </p>
                     </div>
-                    <span
-                      className="px-3 py-1 rounded-xl text-sm font-bold"
-                      style={{
-                        backgroundColor: 'var(--brand-primary-soft)',
-                        color: 'var(--brand-primary)',
-                      }}
-                    >
-                      {currentAvg} / 5
-                    </span>
+                    <div className="text-end space-y-1">
+                      <span
+                        className="inline-block px-3 py-1 rounded-xl text-sm font-bold"
+                        style={{
+                          backgroundColor: 'var(--brand-primary-soft)',
+                          color: 'var(--brand-primary)',
+                        }}
+                      >
+                        {currentAvg.toFixed(2)} / 5
+                      </span>
+                      <div>
+                        <span
+                          className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                          style={{ backgroundColor: currentTier.bg, color: currentTier.text }}
+                        >
+                          {currentTier.label}
+                        </span>
+                      </div>
+                    </div>
                   </div>
 
                   <div className="space-y-1">
@@ -372,72 +505,109 @@ export const PerformancePage: React.FC = () => {
                   </div>
                 </form>
 
-                {/* Visual Chart Card */}
-                <div className="hr-card p-6 flex flex-col justify-between space-y-4">
-                  <div className="flex items-center gap-2">
-                    <Award className="w-4 h-4" style={{ color: 'var(--brand-accent)' }} />
-                    <h3 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-                      {t.desktop.performanceChartTitle}
-                    </h3>
-                  </div>
-
-                  <div className="h-64 w-full" dir="ltr">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <RadarChart cx="50%" cy="50%" outerRadius="74%" data={radarData}>
-                        <PolarGrid stroke="var(--border-subtle)" />
-                        <PolarAngleAxis
-                          dataKey="metric"
-                          tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
-                        />
-                        <PolarRadiusAxis
-                          angle={30}
-                          domain={[0, 5]}
-                          tick={{ fill: 'var(--text-muted)', fontSize: 10 }}
-                        />
-                        <Radar
-                          name={selectedEmployee.full_name}
-                          dataKey="score"
-                          stroke="var(--chart-1)"
-                          fill="var(--chart-2)"
-                          fillOpacity={0.32}
-                        />
-                        <Tooltip />
-                      </RadarChart>
-                    </ResponsiveContainer>
-                  </div>
-
-                  {employeeReviews.length > 0 && (
-                    <div className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-                      <p className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                        {t.desktop.reviewHistoryTitle} ({employeeReviews.length})
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {employeeReviews.slice(0, 4).map((rev) => (
-                          <span
-                            key={rev.id}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-medium"
-                            style={{
-                              backgroundColor: 'var(--bg-app)',
-                              color: 'var(--text-secondary)',
-                            }}
-                          >
-                            {rev.period_label}: <strong>{Number(rev.overall_score).toFixed(2)}</strong>
-                          </span>
-                        ))}
-                      </div>
+                {/* Radar + Trend Charts */}
+                <div className="space-y-5">
+                  <div className="hr-card p-5 space-y-3">
+                    <div className="flex items-center gap-2">
+                      <Award className="w-4 h-4" style={{ color: 'var(--brand-accent)' }} />
+                      <h3 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                        {t.desktop.performanceChartTitle}
+                      </h3>
                     </div>
-                  )}
+
+                    <div className="h-56 w-full" dir="ltr">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <RadarChart cx="50%" cy="50%" outerRadius="74%" data={radarData}>
+                          <PolarGrid stroke="var(--border-subtle)" />
+                          <PolarAngleAxis
+                            dataKey="metric"
+                            tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
+                          />
+                          <PolarRadiusAxis
+                            angle={30}
+                            domain={[0, 5]}
+                            tick={{ fill: 'var(--text-muted)', fontSize: 10 }}
+                          />
+                          <Radar
+                            name={selectedEmployee.full_name}
+                            dataKey="score"
+                            stroke="var(--chart-1)"
+                            fill="var(--chart-2)"
+                            fillOpacity={0.32}
+                          />
+                          <Tooltip />
+                        </RadarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+
+                  {/* Historical Score Trend AreaChart */}
+                  <div className="hr-card p-5 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <TrendingUp className="w-4 h-4" style={{ color: 'var(--chart-4)' }} />
+                        <h3 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                          {t.desktop.chartTrendTitle}
+                        </h3>
+                      </div>
+                      <span className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                        {employeeReviews.length} {t.desktop.reviewHistoryTitle}
+                      </span>
+                    </div>
+
+                    {trendData.length === 0 ? (
+                      <p className="text-xs py-6 text-center" style={{ color: 'var(--text-muted)' }}>
+                        {t.common.noDataYet}
+                      </p>
+                    ) : (
+                      <div className="h-36 w-full" dir="ltr">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <AreaChart data={trendData} margin={{ top: 6, right: 12, left: -20, bottom: 0 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+                            <XAxis dataKey="period" tick={{ fontSize: 10, fill: 'var(--text-secondary)' }} />
+                            <YAxis domain={[0, 5]} tick={{ fontSize: 10, fill: 'var(--text-secondary)' }} />
+                            <Tooltip
+                              contentStyle={{
+                                backgroundColor: 'var(--bg-surface)',
+                                borderColor: 'var(--border-subtle)',
+                                borderRadius: '12px',
+                                fontSize: '12px',
+                              }}
+                            />
+                            <Area
+                              type="monotone"
+                              dataKey="score"
+                              stroke="var(--chart-2)"
+                              fill="var(--chart-2)"
+                              fillOpacity={0.22}
+                              strokeWidth={2}
+                            />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
               {/* AI Recommendation Output */}
               {aiAdvice && (
-                <div className="hr-card p-6 space-y-2.5">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4" style={{ color: 'var(--brand-accent)' }} />
-                    <h3 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-                      {t.desktop.aiRecommendationTitle}
-                    </h3>
+                <div className="hr-card p-6 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="w-4 h-4" style={{ color: 'var(--brand-accent)' }} />
+                      <h3 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+                        {t.desktop.aiRecommendationTitle}
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleCopyAdvice}
+                      className="hr-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {copiedAdvice ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedAdvice ? t.common.copied : t.desktop.copyAdvice}
+                    </button>
                   </div>
                   <div
                     className="text-xs sm:text-sm leading-relaxed whitespace-pre-line p-4 rounded-xl border"

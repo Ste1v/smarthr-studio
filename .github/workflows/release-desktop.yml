@@ -9,6 +9,9 @@ on:
 permissions:
   contents: write
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
   build:
     name: Build (${{ matrix.os }})
@@ -16,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest, macos-15-intel]
 
     steps:
       - name: Checkout repository
@@ -32,7 +35,7 @@ jobs:
         run: npm ci
 
       - name: Build Desktop Installer (Windows .exe)
-        if: matrix.os == 'windows-latest'
+        if: runner.os == 'Windows'
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
@@ -40,7 +43,7 @@ jobs:
         run: npm run dist:win
 
       - name: Build Desktop Installer (macOS .dmg)
-        if: matrix.os == 'macos-latest'
+        if: runner.os == 'macOS'
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
@@ -49,7 +52,7 @@ jobs:
 
       - name: Upload Windows Installer to GitHub Release
         uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/') && matrix.os == 'windows-latest'
+        if: startsWith(github.ref, 'refs/tags/') && runner.os == 'Windows'
         with:
           fail_on_unmatched_files: false
           files: |
@@ -59,7 +62,7 @@ jobs:
 
       - name: Upload macOS Installer to GitHub Release
         uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/') && matrix.os == 'macos-latest'
+        if: startsWith(github.ref, 'refs/tags/') && runner.os == 'macOS'
         with:
           fail_on_unmatched_files: false
           files: |

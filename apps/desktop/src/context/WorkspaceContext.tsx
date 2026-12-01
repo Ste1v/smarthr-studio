@@ -379,10 +379,16 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       throw new Error('Supabase is not configured. Use .env or Try Instant Demo below.');
     }
 
+    const redirectBase = (import.meta.env.VITE_WEB_APP_URL || 'http://localhost:5173').replace(
+      /\/$/,
+      ''
+    );
+
     const { data, error } = await supabase.auth.signUp({
       email: params.email,
       password: params.password,
       options: {
+        emailRedirectTo: `${redirectBase}/email-confirmed`,
         data: {
           full_name: params.fullName.trim(),
           role: params.role,

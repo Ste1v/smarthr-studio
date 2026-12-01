@@ -6,7 +6,6 @@ import {
   Database,
   Loader2,
   Palette,
-  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import {
@@ -193,30 +192,6 @@ export const SettingsPage: React.FC = () => {
           </span>
           <LanguageSwitcher />
         </div>
-      </section>
-
-      {/* Cloud AI Security Status (Read-only, zero client API keys) */}
-      <section className="hr-card p-6 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4" style={{ color: 'var(--status-success-text)' }} />
-            <h2 className="text-base font-semibold" style={{ color: 'var(--text-primary)' }}>
-              {t.desktop.cloudAiTitle}
-            </h2>
-          </div>
-          <span
-            className="px-2.5 py-1 rounded-full text-[11px] font-semibold"
-            style={{
-              backgroundColor: 'var(--status-success-bg)',
-              color: 'var(--status-success-text)',
-            }}
-          >
-            {t.desktop.cloudAiBadge}
-          </span>
-        </div>
-        <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-          {t.desktop.cloudAiDesc}
-        </p>
       </section>
 
       {/* Load Demo Data (Company Workspace) */}

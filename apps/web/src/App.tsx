@@ -1,11 +1,62 @@
-import React from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ErrorBoundary, I18nProvider, ThemeProvider } from '@smarthr/shared';
 import { Navbar } from './components/Navbar';
 import { LandingPage } from './pages/LandingPage';
 import { JobBoardPage } from './pages/JobBoardPage';
 import { ApplyPage } from './pages/ApplyPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { EmailConfirmedPage } from './pages/EmailConfirmedPage';
+
+const AuthCallbackRedirector: React.FC = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const rawHash = window.location.hash.startsWith('#')
+      ? window.location.hash.slice(1)
+      : window.location.hash;
+    const hashParams = new URLSearchParams(rawHash);
+    const searchParams = new URLSearchParams(window.location.search);
+
+    const callbackType = (
+      hashParams.get('type') ||
+      searchParams.get('type') ||
+      ''
+    ).toLowerCase();
+    const hasRecovery = callbackType === 'recovery';
+
+    if (hasRecovery && location.pathname !== '/reset-password') {
+      navigate(`/reset-password${window.location.search}${window.location.hash}`, {
+        replace: true,
+      });
+      return;
+    }
+
+    const errorCode = (hashParams.get('error_code') || searchParams.get('error_code') || '').toLowerCase();
+    const error = (hashParams.get('error') || searchParams.get('error') || '').toLowerCase();
+    const hasConfirmPayload =
+      ['signup', 'email', 'email_change'].includes(callbackType) ||
+      hashParams.has('access_token') ||
+      searchParams.has('token_hash') ||
+      hashParams.has('token_hash') ||
+      searchParams.has('code') ||
+      errorCode === 'otp_expired' ||
+      error === 'access_denied';
+
+    if (
+      hasConfirmPayload &&
+      location.pathname !== '/email-confirmed' &&
+      location.pathname !== '/reset-password'
+    ) {
+      navigate(`/email-confirmed${window.location.search}${window.location.hash}`, {
+        replace: true,
+      });
+    }
+  }, [location.pathname, location.search, location.hash, navigate]);
+
+  return null;
+};
 
 export const App: React.FC = () => {
   return (
@@ -13,6 +64,7 @@ export const App: React.FC = () => {
       <ThemeProvider>
         <I18nProvider>
           <BrowserRouter>
+            <AuthCallbackRedirector />
             <div className="min-h-screen flex flex-col">
               <Navbar />
               <div className="flex-1">
@@ -22,6 +74,7 @@ export const App: React.FC = () => {
                   <Route path="/apply/:companySlug" element={<ApplyPage />} />
                   <Route path="/apply/:companySlug/:jobId" element={<ApplyPage />} />
                   <Route path="/reset-password" element={<ResetPasswordPage />} />
+                  <Route path="/email-confirmed" element={<EmailConfirmedPage />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </div>

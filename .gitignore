@@ -10,3 +10,6 @@ release/
 npm-debug.log*
 .vercel
 .netlify
+
+# Netlify MCP deploy artifacts
+deploy-*.zip

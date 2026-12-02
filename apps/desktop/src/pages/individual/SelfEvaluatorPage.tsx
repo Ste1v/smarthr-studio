@@ -12,6 +12,7 @@ import {
   Trash2,
   TrendingUp,
   Upload,
+  Wand2,
 } from 'lucide-react';
 import {
   Area,
@@ -26,8 +27,12 @@ import {
   YAxis,
 } from 'recharts';
 import {
+  deriveDemoRubric,
   extractTextFromPdf,
+  rewriteCvBulletsWithAI,
+  RubricBreakdownCard,
   useI18n,
+  type CVRewriteResult,
   type IndividualCVEvaluation,
 } from '@smarthr/shared';
 import { useWorkspace } from '../../context/WorkspaceContext';
@@ -85,7 +90,7 @@ const AtsCircleGauge: React.FC<{ score: number }> = ({ score }) => {
 };
 
 export const SelfEvaluatorPage: React.FC = () => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const {
     individualEvaluations,
     runIndividualEvaluation,
@@ -99,10 +104,17 @@ export const SelfEvaluatorPage: React.FC = () => {
   const [pdfBusy, setPdfBusy] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
   const [copiedTips, setCopiedTips] = useState(false);
+  const [rewriting, setRewriting] = useState(false);
+  const [rewriteResult, setRewriteResult] = useState<CVRewriteResult | null>(null);
+  const [copiedRewriteKey, setCopiedRewriteKey] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState('');
   const [activeResult, setActiveResult] = useState<IndividualCVEvaluation | null>(
     individualEvaluations[0] || null
   );
+
+  useEffect(() => {
+    setRewriteResult(null);
+  }, [activeResult?.id]);
 
   useEffect(() => {
     if (!activeResult && individualEvaluations.length > 0) {
@@ -112,16 +124,12 @@ export const SelfEvaluatorPage: React.FC = () => {
 
   const breakdownData = useMemo(() => {
     if (!activeResult) return [];
-    const base = activeResult.ats_score;
-    const strengthBoost = Math.min(10, (activeResult.strengths?.length || 0) * 3);
-    const gapPenalty = Math.min(14, (activeResult.gaps?.length || 0) * 4);
-    const clamp = (n: number) => Math.max(25, Math.min(100, Math.round(n)));
-
+    const r = activeResult.rubric || deriveDemoRubric(activeResult.ats_score);
     return [
-      { label: t.desktop.metricKeywords, score: clamp(base + strengthBoost - 4) },
-      { label: t.desktop.metricStructure, score: clamp(base + 6 - gapPenalty / 2) },
-      { label: t.desktop.metricImpact, score: clamp(base - gapPenalty + 4) },
-      { label: t.desktop.metricRoleFit, score: clamp(base) },
+      { label: t.desktop.metricKeywords, score: Math.round((r.skills / 40) * 100) },
+      { label: t.desktop.metricRoleFit, score: Math.round((r.experience / 25) * 100) },
+      { label: t.desktop.metricImpact, score: Math.round((r.impact / 15) * 100) },
+      { label: t.desktop.metricStructure, score: Math.round(((r.education + r.formatting) / 20) * 100) },
     ];
   }, [activeResult, t]);
 
@@ -187,6 +195,31 @@ export const SelfEvaluatorPage: React.FC = () => {
     await navigator.clipboard.writeText(activeResult.tips.map((tip) => `• ${tip}`).join('\n'));
     setCopiedTips(true);
     setTimeout(() => setCopiedTips(false), 2000);
+  }
+
+  async function handleRewriteCv() {
+    if (!activeResult) return;
+    setRewriting(true);
+    setErrorMsg('');
+    try {
+      const res = await rewriteCvBulletsWithAI({
+        cvText: activeResult.cv_text,
+        targetRole: activeResult.target_role,
+        jobDescription: activeResult.job_description,
+        language: lang,
+      });
+      setRewriteResult(res);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : t.common.errorOccurred);
+    } finally {
+      setRewriting(false);
+    }
+  }
+
+  async function copyRewriteText(text: string, key: string) {
+    await navigator.clipboard.writeText(text);
+    setCopiedRewriteKey(key);
+    setTimeout(() => setCopiedRewriteKey(''), 2000);
   }
 
   async function handleDelete(id: string) {
@@ -328,6 +361,12 @@ export const SelfEvaluatorPage: React.FC = () => {
                 </p>
               )}
 
+              {/* 5-Pillar Weighted ATS Rubric */}
+              <RubricBreakdownCard
+                rubric={activeResult.rubric || deriveDemoRubric(activeResult.ats_score)}
+                lang={lang}
+              />
+
               {/* ATS Breakdown BarChart */}
               <div
                 className="p-4 rounded-xl border space-y-2.5"
@@ -425,6 +464,114 @@ export const SelfEvaluatorPage: React.FC = () => {
                     <li key={idx}>{tip}</li>
                   ))}
                 </ul>
+              </div>
+
+              {/* AI CV Rewriter (Summary + High-Impact Bullets) */}
+              <div
+                className="p-4 rounded-2xl border space-y-3 text-xs"
+                style={{ backgroundColor: 'var(--bg-app)', borderColor: 'var(--border-subtle)' }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-bold flex items-center gap-1.5" style={{ color: 'var(--brand-accent)' }}>
+                    <Wand2 className="w-4 h-4" />
+                    {lang === 'ar'
+                      ? 'إعادة صياغة ذكية للسيرة الذاتية (AI Rewriter)'
+                      : lang === 'tr'
+                        ? 'AI Özgeçmiş Yeniden Yazıcı (ATS)'
+                        : 'AI ATS Resume Rewriter'}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={rewriting}
+                    onClick={handleRewriteCv}
+                    className="hr-btn-primary px-3.5 py-1.5 text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {rewriting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
+                    {rewriting
+                      ? lang === 'ar'
+                        ? 'جاري الصياغة...'
+                        : lang === 'tr'
+                          ? 'Yazılıyor...'
+                          : 'Rewriting...'
+                      : rewriteResult
+                        ? lang === 'ar'
+                          ? 'إعادة الصياغة'
+                          : lang === 'tr'
+                            ? 'Yeniden Üret'
+                            : 'Regenerate'
+                        : lang === 'ar'
+                          ? 'تحسين وصياغة النقاط بالذكاء الاصطناعي'
+                          : lang === 'tr'
+                            ? 'AI ile Güçlendir'
+                            : 'Rewrite Summary & Bullets'}
+                  </button>
+                </div>
+
+                {rewriteResult && (
+                  <div className="space-y-3 pt-1 hr-tab-panel">
+                    {rewriteResult.improvedSummary && (
+                      <div
+                        className="p-3 rounded-xl border space-y-1.5"
+                        style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                            {lang === 'ar'
+                              ? 'الملخص المهني المقترح (ATS):'
+                              : lang === 'tr'
+                                ? 'Önerilen Profesyonel Özet:'
+                                : 'Suggested ATS Summary:'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => copyRewriteText(rewriteResult.improvedSummary, 'summary')}
+                            className="hr-btn-secondary px-2 py-1 text-[10px] inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            {copiedRewriteKey === 'summary' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                            {copiedRewriteKey === 'summary' ? t.common.copied : t.common.copy}
+                          </button>
+                        </div>
+                        <p className="leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                          {rewriteResult.improvedSummary}
+                        </p>
+                      </div>
+                    )}
+
+                    {rewriteResult.improvedBullets.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                            {lang === 'ar'
+                              ? 'نقاط خبرة محسّنة جاهزة للنسخ:'
+                              : lang === 'tr'
+                                ? 'Kopyalamaya Hazır Güçlendirilmiş Maddeler:'
+                                : 'Upgraded Achievement Bullets:'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              copyRewriteText(
+                                rewriteResult.improvedBullets.map((b) => `• ${b}`).join('\n'),
+                                'bullets'
+                              )
+                            }
+                            className="hr-btn-secondary px-2 py-1 text-[10px] inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            {copiedRewriteKey === 'bullets' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                            {copiedRewriteKey === 'bullets' ? t.common.copied : t.common.copy}
+                          </button>
+                        </div>
+                        <ul className="space-y-1.5 ps-4 list-disc" style={{ color: 'var(--text-secondary)' }}>
+                          {rewriteResult.improvedBullets.map((b, i) => (
+                            <li key={i} className="leading-relaxed">
+                              {b}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           ) : (

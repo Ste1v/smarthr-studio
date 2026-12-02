@@ -13,6 +13,9 @@ export {
 } from './services/supabase';
 export {
   analyzeCandidateCV,
+  deriveDemoRubric,
+  generateInterviewQuestions,
+  rewriteCvBulletsWithAI,
   generatePerformanceRecommendation,
   evaluateIndividualCV,
 } from './services/gemini';
@@ -27,3 +30,6 @@ export { BrandLogo } from './components/BrandLogo';
 export { LanguageSwitcher } from './components/LanguageSwitcher';
 export { ThemeSwitcher } from './components/ThemeSwitcher';
 export { ErrorBoundary } from './components/ErrorBoundary';
+export { LiquidBackground } from './components/LiquidBackground';
+export { LiquidSplashIntro } from './components/LiquidSplashIntro';
+export { RubricBreakdownCard } from './components/RubricBreakdownCard';

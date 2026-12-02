@@ -1,9 +1,10 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   analyzeCandidateCV,
   buildDemoSeedData,
   buildLocalDemoSnapshot,
   evaluateIndividualCV,
+  generateInterviewQuestions,
   generatePerformanceRecommendation,
   getSupabaseClient,
   useI18n,
@@ -13,6 +14,7 @@ import {
   type Company,
   type Employee,
   type IndividualCVEvaluation,
+  type InterviewQuestionItem,
   type Job,
   type PerformanceReview,
   type Profile,
@@ -27,6 +29,7 @@ interface WorkspaceContextValue {
   jobs: Job[];
   applications: Application[];
   employees: Employee[];
+  departments: string[];
   reviews: PerformanceReview[];
   individualEvaluations: IndividualCVEvaluation[];
 
@@ -65,6 +68,8 @@ interface WorkspaceContextValue {
   analyzeApplicationWithAI: (app: Application) => Promise<void>;
   analyzeAllUnscored: () => Promise<void>;
   updateApplicationStatus: (appId: string, status: ApplicationStatus) => Promise<void>;
+  saveRecruiterNotes: (appId: string, notes: string) => Promise<void>;
+  generateCandidateInterviewQuestions: (app: Application) => Promise<InterviewQuestionItem[]>;
   hireApplication: (app: Application) => Promise<void>;
 
   addEmployee: (input: {
@@ -73,6 +78,9 @@ interface WorkspaceContextValue {
     role_title: string;
     department: string;
   }) => Promise<void>;
+  addDepartment: (name: string) => Promise<void>;
+  renameDepartment: (oldName: string, newName: string) => Promise<void>;
+  deleteDepartment: (name: string) => Promise<void>;
   savePerformanceReview: (input: {
     employee_id: string;
     period_label: string;
@@ -146,8 +154,10 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [jobs, setJobs] = useState<Job[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [customDepartments, setCustomDepartments] = useState<string[]>([]);
   const [reviews, setReviews] = useState<PerformanceReview[]>([]);
   const [individualEvaluations, setIndividualEvaluations] = useState<IndividualCVEvaluation[]>([]);
+  const authInFlightRef = useRef(false);
 
   // Persist demo state whenever it mutates
   const persistDemo = useCallback(
@@ -176,7 +186,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setLoadingData(true);
     try {
       if (prof.role === 'company' && prof.company_id) {
-        const [compRes, jobsRes, appsRes, empRes, revRes] = await Promise.all([
+        const [compRes, jobsRes, appsRes, empRes, revRes, deptRes] = await Promise.all([
           supabase.from('companies').select('*').eq('id', prof.company_id).maybeSingle(),
           supabase
             .from('jobs')
@@ -202,6 +212,11 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             .eq('company_id', prof.company_id)
             .order('created_at', { ascending: false })
             .range(0, 299),
+          supabase
+            .from('company_departments')
+            .select('name')
+            .eq('company_id', prof.company_id)
+            .order('name', { ascending: true }),
         ]);
 
         const firstErr =
@@ -215,6 +230,11 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setApplications((appsRes.data as Application[]) || []);
         setEmployees((empRes.data as Employee[]) || []);
         setReviews((revRes.data as PerformanceReview[]) || []);
+        if (!deptRes.error && Array.isArray(deptRes.data)) {
+          setCustomDepartments(
+            deptRes.data.map((d: { name?: string }) => (d.name || '').trim()).filter(Boolean)
+          );
+        }
       } else if (prof.role === 'individual') {
         setCompany(null);
         const { data, error } = await supabase
@@ -312,10 +332,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setJobs([]);
         setApplications([]);
         setEmployees([]);
+        setCustomDepartments([]);
         setReviews([]);
         setIndividualEvaluations([]);
       } else if (event === 'SIGNED_IN') {
-        hydrateFromSession();
+        if (!authInFlightRef.current) {
+          hydrateFromSession();
+        }
       }
     });
     return () => {
@@ -504,6 +527,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setJobs(store.jobs);
     setApplications(store.applications);
     setEmployees(store.employees);
+    setCustomDepartments([]);
     setReviews(store.reviews);
     setIndividualEvaluations(store.individualEvaluations);
     writeDemoStore(store);
@@ -521,6 +545,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setJobs([]);
     setApplications([]);
     setEmployees([]);
+    setCustomDepartments([]);
     setReviews([]);
     setIndividualEvaluations([]);
   };
@@ -665,6 +690,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ai_summary: result.summary,
       ai_strengths: result.strengths,
       ai_weaknesses: result.weaknesses,
+      ai_rubric: result.rubric ?? null,
       ai_analyzed_at: new Date().toISOString(),
       status: app.status === 'new' ? ('reviewed' as const) : app.status,
     };
@@ -685,6 +711,36 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const analyzeAllUnscored = async () => {
     const unscored = applications.filter((a) => a.ai_score === null);
+    if (unscored.length === 0) return;
+
+    if (isDemoSession) {
+      let working = [...applications];
+      for (const app of unscored) {
+        const job = jobs.find((j) => j.id === app.job_id);
+        const result = await analyzeCandidateCV({
+          cvText: app.cv_text,
+          jobTitle: job?.title || 'General Role',
+          jobDescription:
+            job?.description || 'Evaluate overall candidate strength and professionalism.',
+          jobRequirements: job?.requirements || '',
+          language: lang,
+        });
+        const patch = {
+          ai_score: result.score,
+          ai_summary: result.summary,
+          ai_strengths: result.strengths,
+          ai_weaknesses: result.weaknesses,
+          ai_rubric: result.rubric ?? null,
+          ai_analyzed_at: new Date().toISOString(),
+          status: app.status === 'new' ? ('reviewed' as const) : app.status,
+        };
+        working = working.map((item) => (item.id === app.id ? { ...item, ...patch } : item));
+        setApplications(working);
+      }
+      persistDemo({ applications: working });
+      return;
+    }
+
     for (const app of unscored) {
       await analyzeApplicationWithAI(app);
     }
@@ -703,6 +759,63 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const { error } = await supabase.from('applications').update({ status }).eq('id', appId);
     if (error) throw error;
     setApplications((prev) => prev.map((a) => (a.id === appId ? { ...a, status } : a)));
+  };
+
+  const saveRecruiterNotes = async (appId: string, notes: string) => {
+    const cleaned = notes.trim();
+    if (isDemoSession) {
+      const next = applications.map((a) =>
+        a.id === appId ? { ...a, recruiter_notes: cleaned } : a
+      );
+      setApplications(next);
+      persistDemo({ applications: next });
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    const { error } = await supabase
+      .from('applications')
+      .update({ recruiter_notes: cleaned })
+      .eq('id', appId);
+    if (error) throw error;
+    setApplications((prev) =>
+      prev.map((a) => (a.id === appId ? { ...a, recruiter_notes: cleaned } : a))
+    );
+  };
+
+  const generateCandidateInterviewQuestions = async (
+    app: Application
+  ): Promise<InterviewQuestionItem[]> => {
+    const job = jobs.find((j) => j.id === app.job_id);
+    const questions = await generateInterviewQuestions({
+      cvText: app.cv_text,
+      jobTitle: job?.title || app.jobs?.title || 'Role',
+      weaknesses: app.ai_weaknesses || [],
+      language: lang,
+    });
+
+    if (isDemoSession) {
+      const next = applications.map((a) =>
+        a.id === app.id ? { ...a, interview_questions: questions } : a
+      );
+      setApplications(next);
+      persistDemo({ applications: next });
+      return questions;
+    }
+
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { error } = await supabase
+        .from('applications')
+        .update({ interview_questions: questions })
+        .eq('id', app.id);
+      if (error) throw error;
+    }
+    setApplications((prev) =>
+      prev.map((a) => (a.id === app.id ? { ...a, interview_questions: questions } : a))
+    );
+    return questions;
   };
 
   const hireApplication = async (app: Application) => {
@@ -791,6 +904,111 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (error) throw error;
     setEmployees((prev) => [data as Employee, ...prev]);
   };
+
+  const addDepartment = async (rawName: string) => {
+    const clean = rawName.trim();
+    if (!clean || !company) return;
+
+    if (!isDemoSession) {
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+      const { error } = await supabase
+        .from('company_departments')
+        .upsert({ company_id: company.id, name: clean }, { onConflict: 'company_id,name' });
+      if (error) throw error;
+    }
+
+    setCustomDepartments((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+  };
+
+  const renameDepartment = async (oldName: string, rawNewName: string) => {
+    const nextName = rawNewName.trim();
+    if (!nextName || !company || oldName === nextName) return;
+
+    if (!isDemoSession) {
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+      const { error } = await supabase.rpc('rename_company_department', {
+        p_old_name: oldName,
+        p_new_name: nextName,
+      });
+      if (error) throw error;
+    }
+
+    setCustomDepartments((prev) => {
+      const filtered = prev.filter((d) => d !== oldName);
+      return filtered.includes(nextName) ? filtered : [...filtered, nextName];
+    });
+    const nextEmployees = employees.map((e) =>
+      e.department === oldName ? { ...e, department: nextName } : e
+    );
+    const nextJobs = jobs.map((j) =>
+      j.department === oldName ? { ...j, department: nextName } : j
+    );
+    setEmployees(nextEmployees);
+    setJobs(nextJobs);
+
+    if (isDemoSession) {
+      persistDemo({ employees: nextEmployees, jobs: nextJobs });
+    }
+  };
+
+  const deleteDepartment = async (name: string) => {
+    if (!company || !name) return;
+    const fallbackDept = 'General';
+
+    if (!isDemoSession) {
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+      const [delDeptRes, updEmpRes, updJobRes] = await Promise.all([
+        supabase
+          .from('company_departments')
+          .delete()
+          .eq('company_id', company.id)
+          .eq('name', name),
+        supabase
+          .from('employees')
+          .update({ department: fallbackDept })
+          .eq('company_id', company.id)
+          .eq('department', name),
+        supabase
+          .from('jobs')
+          .update({ department: fallbackDept })
+          .eq('company_id', company.id)
+          .eq('department', name),
+      ]);
+      const err = delDeptRes.error || updEmpRes.error || updJobRes.error;
+      if (err) throw err;
+    }
+
+    setCustomDepartments((prev) => prev.filter((d) => d !== name));
+    const nextEmployees = employees.map((e) =>
+      e.department === name ? { ...e, department: fallbackDept } : e
+    );
+    const nextJobs = jobs.map((j) =>
+      j.department === name ? { ...j, department: fallbackDept } : j
+    );
+    setEmployees(nextEmployees);
+    setJobs(nextJobs);
+
+    if (isDemoSession) {
+      persistDemo({ employees: nextEmployees, jobs: nextJobs });
+    }
+  };
+
+  const departments = React.useMemo(() => {
+    const set = new Set<string>();
+    customDepartments.forEach((d) => {
+      if (d.trim()) set.add(d.trim());
+    });
+    employees.forEach((e) => {
+      if (e.department?.trim()) set.add(e.department.trim());
+    });
+    jobs.forEach((j) => {
+      if (j.department?.trim()) set.add(j.department.trim());
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [customDepartments, employees, jobs]);
 
   const savePerformanceReview = async (input: {
     employee_id: string;
@@ -925,6 +1143,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         strengths: result.strengths,
         gaps: result.gaps,
         tips: result.tips,
+        rubric: result.rubric ?? null,
         created_at: new Date().toISOString(),
       };
       const next = [created, ...individualEvaluations];
@@ -949,6 +1168,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         strengths: result.strengths,
         gaps: result.gaps,
         tips: result.tips,
+        rubric: result.rubric ?? null,
       })
       .select('*')
       .single();
@@ -1108,6 +1328,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         jobs,
         applications,
         employees,
+        departments,
         reviews,
         individualEvaluations,
         signIn,
@@ -1123,8 +1344,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         analyzeApplicationWithAI,
         analyzeAllUnscored,
         updateApplicationStatus,
+        saveRecruiterNotes,
+        generateCandidateInterviewQuestions,
         hireApplication,
         addEmployee,
+        addDepartment,
+        renameDepartment,
+        deleteDepartment,
         savePerformanceReview,
         generateReviewAIAdvice,
         runIndividualEvaluation,

@@ -230,10 +230,13 @@ export const BrowseJobsPage: React.FC = () => {
             : null,
         });
         setAppliedJobIds((prev) => new Set([...prev, applyingJob.id]));
-        setAppliedJobIds((prev) => new Set([...prev, applyingJob.id]));
-      setApplySuccess(true);
+        setApplySuccess(true);
         return;
       }
+
+      const supabase = getSupabaseClient();
+      const { data: sessData } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
+      const authToken = sessData.session?.access_token || SUPABASE_ANON_KEY;
 
       const elapsedMs = Math.max(2500, Date.now() - modalOpenedAt);
       const formData = new FormData();
@@ -254,7 +257,7 @@ export const BrowseJobsPage: React.FC = () => {
         method: 'POST',
         headers: {
           apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          Authorization: `Bearer ${authToken}`,
         },
         body: formData,
       });

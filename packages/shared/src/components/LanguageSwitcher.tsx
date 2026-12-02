@@ -14,11 +14,7 @@ export const LanguageSwitcher: React.FC = () => {
   return (
     <div
       dir="ltr"
-      className="inline-flex items-center shrink-0 p-0.5 rounded-xl border"
-      style={{
-        backgroundColor: 'var(--bg-app)',
-        borderColor: 'var(--border-subtle)',
-      }}
+      className="inline-flex items-center shrink-0 p-0.5 rounded-xl hr-glass-pill"
       role="group"
       aria-label="Language Switcher"
     >
@@ -32,9 +28,9 @@ export const LanguageSwitcher: React.FC = () => {
             onClick={() => setLang(item.code)}
             className="px-2.5 py-1 text-xs font-semibold rounded-[9px] transition-all cursor-pointer"
             style={{
-              backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
-              color: active ? 'var(--brand-primary)' : 'var(--text-secondary)',
-              boxShadow: active ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+              background: active ? 'var(--glass-pill-active-bg)' : 'transparent',
+              color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+              boxShadow: active ? 'var(--sidebar-active-shadow)' : 'none',
             }}
           >
             {item.label}

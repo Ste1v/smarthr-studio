@@ -5,8 +5,10 @@ import {
   Copy,
   Database,
   Loader2,
+  Moon,
   Palette,
   Sparkles,
+  Sun,
 } from 'lucide-react';
 import {
   LanguageSwitcher,
@@ -17,8 +19,8 @@ import {
 import { useWorkspace } from '../../context/WorkspaceContext';
 
 export const SettingsPage: React.FC = () => {
-  const { t } = useI18n();
-  const { theme, setTheme } = useTheme();
+  const { t, lang } = useI18n();
+  const { theme, setTheme, colorMode, setColorMode } = useTheme();
   const { profile, company, loadDemoData, updateCompanyProfile } = useWorkspace();
 
   const [copied, setCopied] = useState(false);
@@ -35,7 +37,7 @@ export const SettingsPage: React.FC = () => {
   const appVersion =
     (typeof window !== 'undefined' &&
       (window as unknown as { smartHRDesktop?: { version?: string } }).smartHRDesktop?.version) ||
-    '1.0.7';
+    '1.0.8';
 
   async function handleCopyUrl() {
     if (!portalUrl) return;
@@ -294,7 +296,36 @@ export const SettingsPage: React.FC = () => {
           </button>
         </div>
 
-        <div className="pt-2 flex items-center justify-end border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+        <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl hr-glass-pill">
+            <button
+              type="button"
+              onClick={() => setColorMode('light')}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer"
+              style={{
+                background: colorMode === 'light' ? 'var(--glass-pill-active-bg)' : 'transparent',
+                color: colorMode === 'light' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                boxShadow: colorMode === 'light' ? 'var(--sidebar-active-shadow)' : 'none',
+              }}
+            >
+              <Sun className="w-3.5 h-3.5" />
+              <span>{lang === 'ar' ? 'فاتح' : lang === 'tr' ? 'Açık' : 'Light'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setColorMode('dark')}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer"
+              style={{
+                background: colorMode === 'dark' ? 'var(--glass-pill-active-bg)' : 'transparent',
+                color: colorMode === 'dark' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                boxShadow: colorMode === 'dark' ? 'var(--sidebar-active-shadow)' : 'none',
+              }}
+            >
+              <Moon className="w-3.5 h-3.5" />
+              <span>{lang === 'ar' ? 'داكن' : lang === 'tr' ? 'Koyu' : 'Dark'}</span>
+            </button>
+          </div>
+
           <LanguageSwitcher />
         </div>
       </section>

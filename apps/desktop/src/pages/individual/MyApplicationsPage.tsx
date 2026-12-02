@@ -82,14 +82,45 @@ export const MyApplicationsPage: React.FC = () => {
     }
 
     try {
-      const { data, error } = await supabase
-        .from('applications')
-        .select('id, job_id, status, ai_score, created_at, jobs(id, title, department), companies:company_id(id, name, slug)')
-        .ilike('candidate_email', profile.email)
-        .order('created_at', { ascending: false });
+      const { data, error } = await supabase.rpc('get_my_applications');
 
       if (error) throw error;
-      setRows((data as unknown as MyApplicationRow[]) || []);
+      const mapped: MyApplicationRow[] = Array.isArray(data)
+        ? data.map(
+            (r: {
+              id: string;
+              job_id?: string | null;
+              company_id?: string;
+              status: ApplicationStatus;
+              ai_score: number | null;
+              created_at: string;
+              job_title?: string | null;
+              job_department?: string | null;
+              company_name?: string | null;
+            }) => ({
+              id: r.id,
+              job_id: r.job_id ?? null,
+              status: r.status,
+              ai_score: r.ai_score ?? null,
+              created_at: r.created_at,
+              jobs: r.job_title
+                ? {
+                    id: r.job_id || r.id,
+                    title: r.job_title,
+                    department: r.job_department || '',
+                  }
+                : null,
+              companies: r.company_name
+                ? {
+                    id: r.company_id || '',
+                    name: r.company_name,
+                    slug: '',
+                  }
+                : null,
+            })
+          )
+        : [];
+      setRows(mapped);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : t.common.errorOccurred);
     } finally {

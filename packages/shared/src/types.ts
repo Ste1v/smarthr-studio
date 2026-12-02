@@ -1,7 +1,36 @@
 export type Language = 'en' | 'tr' | 'ar';
 export type ThemeId = 'macos-indigo' | 'emerald-navy';
+export type ColorMode = 'light' | 'dark';
 export type AccountRole = 'company' | 'individual';
 export type ApplicationStatus = 'new' | 'reviewed' | 'shortlisted' | 'hired' | 'rejected';
+
+/**
+ * 5-Pillar Weighted ATS Rubric (Total = 100 pts)
+ * - skills: 0..40 (Technical & Core Skills Match)
+ * - experience: 0..25 (Years & Seniority Relevance)
+ * - impact: 0..15 (Quantified Achievements & Business Impact)
+ * - education: 0..10 (Education & Certifications)
+ * - formatting: 0..10 (ATS Readability & Structure)
+ */
+export interface ATRubricBreakdown {
+  skills: number;
+  experience: number;
+  impact: number;
+  education: number;
+  formatting: number;
+  evidence?: string;
+}
+
+export interface InterviewQuestionItem {
+  question: string;
+  focus: string;
+}
+
+export interface CVRewriteResult {
+  improvedSummary: string;
+  improvedBullets: string[];
+  isDemoFallback?: boolean;
+}
 
 export interface Company {
   id: string;
@@ -53,6 +82,9 @@ export interface Application {
   ai_summary: string | null;
   ai_strengths: string[];
   ai_weaknesses: string[];
+  ai_rubric?: ATRubricBreakdown | null;
+  recruiter_notes?: string | null;
+  interview_questions?: InterviewQuestionItem[] | null;
   ai_analyzed_at: string | null;
   created_at: string;
   jobs?: Pick<Job, 'id' | 'title' | 'department'> | null;
@@ -98,6 +130,7 @@ export interface IndividualCVEvaluation {
   strengths: string[];
   gaps: string[];
   tips: string[];
+  rubric?: ATRubricBreakdown | null;
   created_at: string;
 }
 
@@ -106,6 +139,7 @@ export interface CVAnalysisResult {
   summary: string;
   strengths: string[];
   weaknesses: string[];
+  rubric?: ATRubricBreakdown;
   isDemoFallback?: boolean;
 }
 
@@ -115,5 +149,6 @@ export interface IndividualEvaluationResult {
   strengths: string[];
   gaps: string[];
   tips: string[];
+  rubric?: ATRubricBreakdown;
   isDemoFallback?: boolean;
 }

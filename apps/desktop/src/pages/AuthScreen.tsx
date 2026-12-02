@@ -77,30 +77,32 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBackToWebsite }) => {
 
   return (
     <div className="min-h-screen flex flex-col text-start">
-      {/* Topbar */}
-      <header className="px-6 py-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          {onBackToWebsite && (
-            <button
-              type="button"
-              onClick={onBackToWebsite}
-              className="hr-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
-              <span>{t.auth.backToWebsite}</span>
-            </button>
-          )}
-          <BrandLogo />
-        </div>
-        <div className="flex items-center gap-2.5">
-          <ThemeSwitcher />
-          <LanguageSwitcher />
-        </div>
-      </header>
+      {/* Floating Liquid Glass Topbar */}
+      <div className="px-4 sm:px-6 pt-3">
+        <header className="max-w-5xl mx-auto px-4 sm:px-5 py-3 rounded-2xl hr-glass-bar flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            {onBackToWebsite && (
+              <button
+                type="button"
+                onClick={onBackToWebsite}
+                className="hr-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
+                <span>{t.auth.backToWebsite}</span>
+              </button>
+            )}
+            <BrandLogo />
+          </div>
+          <div className="flex items-center gap-2.5">
+            <ThemeSwitcher />
+            <LanguageSwitcher />
+          </div>
+        </header>
+      </div>
 
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
         <div className="w-full max-w-md space-y-5">
-          <div className="text-center space-y-1.5">
+          <div className="hr-animate-in hr-stagger-1 text-center space-y-1.5">
             <h1 className="text-2xl font-bold ltr:tracking-tight rtl:tracking-normal" style={{ color: 'var(--text-primary)' }}>
               {mode === 'reset' ? t.auth.resetPasswordTitle : t.auth.welcomeTitle}
             </h1>
@@ -109,11 +111,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBackToWebsite }) => {
             </p>
           </div>
 
-          <div className="hr-card p-6 sm:p-7 space-y-5">
+          <div className="hr-card hr-animate-in hr-stagger-2 p-6 sm:p-7 space-y-5">
             {mode !== 'reset' ? (
               <div
-                className="grid grid-cols-2 p-1 rounded-xl border"
-                style={{ backgroundColor: 'var(--bg-app)', borderColor: 'var(--border-subtle)' }}
+                className="grid grid-cols-2 p-1 rounded-2xl border"
+                style={{
+                  background: 'var(--glass-pill-bg)',
+                  borderColor: 'var(--glass-border)',
+                }}
               >
                 <button
                   type="button"
@@ -122,11 +127,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBackToWebsite }) => {
                     setErrorMsg('');
                     setInfoMsg('');
                   }}
-                  className="py-2 text-xs font-semibold rounded-[9px] transition-all cursor-pointer"
+                  className="py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer"
                   style={{
-                    backgroundColor: mode === 'signin' ? 'var(--bg-surface)' : 'transparent',
-                    color: mode === 'signin' ? 'var(--brand-primary)' : 'var(--text-secondary)',
-                    boxShadow: mode === 'signin' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                    background: mode === 'signin' ? 'var(--glass-pill-active-bg)' : 'transparent',
+                    color: mode === 'signin' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                    boxShadow: mode === 'signin' ? 'var(--sidebar-active-shadow)' : 'none',
                   }}
                 >
                   {t.auth.signIn}
@@ -138,11 +143,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBackToWebsite }) => {
                     setErrorMsg('');
                     setInfoMsg('');
                   }}
-                  className="py-2 text-xs font-semibold rounded-[9px] transition-all cursor-pointer"
+                  className="py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer"
                   style={{
-                    backgroundColor: mode === 'signup' ? 'var(--bg-surface)' : 'transparent',
-                    color: mode === 'signup' ? 'var(--brand-primary)' : 'var(--text-secondary)',
-                    boxShadow: mode === 'signup' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                    background: mode === 'signup' ? 'var(--glass-pill-active-bg)' : 'transparent',
+                    color: mode === 'signup' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                    boxShadow: mode === 'signup' ? 'var(--sidebar-active-shadow)' : 'none',
                   }}
                 >
                   {t.auth.signUp}
@@ -228,9 +233,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBackToWebsite }) => {
                   </div>
 
                   <p
-                    className="px-3.5 py-2.5 rounded-xl border text-xs leading-relaxed"
+                    key={role}
+                    className="hr-tab-panel px-3.5 py-2.5 rounded-xl border text-xs leading-relaxed"
                     style={{
-                      backgroundColor: 'var(--bg-app)',
+                      background: 'var(--glass-bg)',
                       borderColor: 'var(--border-subtle)',
                       color: 'var(--text-secondary)',
                     }}
@@ -241,7 +247,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBackToWebsite }) => {
               )}
 
               {mode === 'signup' && (
-                <>
+                <div key={`signup-${role}`} className="hr-tab-panel space-y-4">
                   <div className="space-y-1.5">
                     <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                       {t.auth.fullName}
@@ -282,7 +288,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBackToWebsite }) => {
                       </div>
                     </div>
                   )}
-                </>
+                </div>
               )}
 
               <div className="space-y-1.5">
@@ -387,8 +393,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBackToWebsite }) => {
                   </div>
                   <div className="relative flex justify-center text-[11px] ltr:uppercase ltr:tracking-wider rtl:tracking-normal">
                     <span
-                      className="px-2.5 font-medium"
-                      style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-muted)' }}
+                      className="px-3 py-0.5 rounded-full font-medium hr-glass-pill"
+                      style={{ color: 'var(--text-muted)' }}
                     >
                       {t.auth.orDivider}
                     </span>

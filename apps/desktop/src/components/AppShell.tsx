@@ -6,13 +6,17 @@ import {
   FileSearch,
   LayoutDashboard,
   LogOut,
+  Menu,
   RefreshCw,
   Settings,
   Sparkles,
   Star,
+  Users,
+  X,
 } from 'lucide-react';
 import {
   BrandLogo,
+  ThemeSwitcher,
   useI18n,
   useTheme,
 } from '@smarthr/shared';
@@ -21,6 +25,7 @@ import { DashboardPage } from '../pages/company/DashboardPage';
 import { JobsPage } from '../pages/company/JobsPage';
 import { ScreeningPage } from '../pages/company/ScreeningPage';
 import { PerformancePage } from '../pages/company/PerformancePage';
+import { EmployeesPage } from '../pages/company/EmployeesPage';
 import { SettingsPage } from '../pages/company/SettingsPage';
 import { SelfEvaluatorPage } from '../pages/individual/SelfEvaluatorPage';
 import { BrowseJobsPage } from '../pages/individual/BrowseJobsPage';
@@ -37,13 +42,15 @@ declare global {
 }
 
 export const AppShell: React.FC = () => {
-  const { t, dir } = useI18n();
-  const { theme } = useTheme();
-  const { profile, company, applications, isDemoSession, loadingData, refreshData, signOut } = useWorkspace();
+  const { t, dir, lang } = useI18n();
+  const { theme, colorMode } = useTheme();
+  const { profile, company, applications, employees, isDemoSession, loadingData, refreshData, signOut } = useWorkspace();
 
   const isCompany = profile?.role === 'company';
   const [activeTab, setActiveTab] = useState<string>(isCompany ? 'dashboard' : 'self-eval');
   const [screeningJobFilter, setScreeningJobFilter] = useState<string>('ALL');
+  const [performanceTargetEmpId, setPerformanceTargetEmpId] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isMac = typeof window !== 'undefined' && window.smartHRDesktop?.platform === 'darwin';
   const favoritesCount = applications.filter((a) => a.status === 'shortlisted').length;
 
@@ -53,6 +60,17 @@ export const AppShell: React.FC = () => {
         { id: 'jobs', label: t.desktop.navJobs, icon: Briefcase },
         { id: 'screening', label: t.desktop.navScreening, icon: Sparkles },
         { id: 'favorites', label: t.desktop.navFavorites, icon: Star, badge: favoritesCount },
+        {
+          id: 'employees',
+          label:
+            lang === 'ar'
+              ? 'قائمة الموظفين لديك'
+              : lang === 'tr'
+                ? 'Çalışanlar & Departmanlar'
+                : 'Your Employees',
+          icon: Users,
+          badge: employees.length,
+        },
         { id: 'performance', label: t.desktop.navPerformance, icon: Award },
         { id: 'settings', label: t.desktop.navSettings, icon: Settings },
       ]
@@ -63,19 +81,31 @@ export const AppShell: React.FC = () => {
         { id: 'settings', label: t.desktop.navSettings, icon: Settings },
       ];
 
-  const darkSidebar = theme === 'emerald-navy';
+  const darkSidebar = theme === 'emerald-navy' || colorMode === 'dark';
 
   return (
-    <div className="min-h-screen flex">
-      {/* Sidebar */}
+    <div className="min-h-screen flex p-2 sm:p-3 gap-2 sm:gap-3">
+      {/* Mobile Sidebar Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setMobileMenuOpen(false)}
+          className="fixed inset-0 z-30 lg:hidden"
+          style={{
+            background: 'var(--glass-modal-overlay)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
+          }}
+        />
+      )}
+
+      {/* Floating Liquid Glass Sidebar (Responsive Drawer on Mobile, Sticky on Desktop) */}
       <aside
-        className={`w-64 shrink-0 border-e flex flex-col justify-between p-4 select-none ${
+        className={`w-64 shrink-0 rounded-[24px] hr-glass-sidebar flex flex-col justify-between p-4 select-none z-40 transition-transform duration-200 ${
           isMac ? 'pt-9' : ''
+        } fixed lg:sticky top-3 bottom-3 lg:h-[calc(100vh-1.5rem)] start-3 lg:start-auto ${
+          mobileMenuOpen ? 'translate-x-0' : 'ltr:-translate-x-[120%] rtl:translate-x-[120%] lg:translate-x-0'
         }`}
-        style={{
-          backgroundColor: 'var(--bg-sidebar)',
-          borderColor: 'var(--sidebar-border)',
-        }}
       >
         <div className="space-y-6">
           <div
@@ -101,12 +131,15 @@ export const AppShell: React.FC = () => {
                   type="button"
                   onClick={() => {
                     if (item.id === 'screening') setScreeningJobFilter('ALL');
+                    if (item.id === 'performance') setPerformanceTargetEmpId(null);
                     setActiveTab(item.id);
+                    setMobileMenuOpen(false);
                   }}
                   className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer"
                   style={{
                     backgroundColor: active ? 'var(--sidebar-active-bg)' : 'transparent',
                     color: active ? 'var(--sidebar-active-text)' : 'var(--sidebar-text)',
+                    boxShadow: active ? 'var(--sidebar-active-shadow)' : 'none',
                   }}
                 >
                   <span className="flex items-center gap-3 min-w-0">
@@ -115,10 +148,11 @@ export const AppShell: React.FC = () => {
                   </span>
                   {'badge' in item && typeof item.badge === 'number' && item.badge > 0 && (
                     <span
-                      className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0"
+                      className="px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 leading-none"
                       style={{
-                        backgroundColor: 'var(--brand-primary-soft)',
-                        color: 'var(--brand-primary)',
+                        backgroundColor: 'var(--sidebar-badge-bg)',
+                        color: 'var(--sidebar-badge-text)',
+                        border: '1px solid var(--sidebar-badge-border)',
                       }}
                     >
                       {item.badge}
@@ -168,86 +202,115 @@ export const AppShell: React.FC = () => {
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
         <UpdateNotifier />
-        {/* Topbar */}
-        <header
-          className={`h-14 px-6 border-b sticky top-0 z-20 flex items-center justify-between gap-4 ${
-            isMac && dir === 'rtl' ? 'pe-24' : ''
-          }`}
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-subtle)',
-            ...(isMac ? ({ WebkitAppRegion: 'drag' } as React.CSSProperties) : {}),
-          }}
-        >
+        {/* Floating Liquid Glass Topbar with Soft Frosted Scroll Backdrop */}
+        <div className="sticky top-0 z-20 pt-3 pb-2">
           <div
-            className="flex items-center gap-2"
-            style={isMac ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 -top-3 bottom-0 -z-10"
+            style={{
+              backdropFilter: 'blur(18px) saturate(180%)',
+              WebkitBackdropFilter: 'blur(18px) saturate(180%)',
+              maskImage: 'linear-gradient(to bottom, black 68%, transparent 100%)',
+              WebkitMaskImage: 'linear-gradient(to bottom, black 68%, transparent 100%)',
+            }}
+          />
+          <header
+            className={`h-14 px-5 rounded-2xl flex items-center justify-between gap-4 hr-glass-bar ${
+              isMac && dir === 'rtl' ? 'pe-24' : ''
+            }`}
+            style={isMac ? ({ WebkitAppRegion: 'drag' } as React.CSSProperties) : undefined}
           >
-            {isDemoSession && (
-              <span
-                className="px-2.5 py-1 rounded-full text-[11px] font-semibold"
-                style={{
-                  backgroundColor: 'var(--status-info-bg)',
-                  color: 'var(--status-info-text)',
-                }}
-              >
-                {t.common.demoModeBadge}
-              </span>
-            )}
-          </div>
-
-          <div
-            className="flex items-center gap-2.5"
-            style={isMac ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}
-          >
-            {!isDemoSession && (
+            <div
+              className="flex items-center gap-2"
+              style={isMac ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}
+            >
               <button
                 type="button"
-                onClick={refreshData}
-                title={t.common.refresh}
-                aria-label={t.common.refresh}
-                className="hr-btn-secondary p-2 cursor-pointer"
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                aria-label="Menu"
+                className="lg:hidden hr-btn-secondary p-2 cursor-pointer"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${loadingData ? 'animate-spin' : ''}`} />
+                {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
               </button>
-            )}
-          </div>
-        </header>
+              {isDemoSession && (
+                <span
+                  className="px-2.5 py-1 rounded-full text-[11px] font-semibold"
+                  style={{
+                    backgroundColor: 'var(--status-info-bg)',
+                    color: 'var(--status-info-text)',
+                  }}
+                >
+                  {t.common.demoModeBadge}
+                </span>
+              )}
+            </div>
+
+            <div
+              className="flex items-center gap-2.5"
+              style={isMac ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}
+            >
+              <ThemeSwitcher compact />
+              {!isDemoSession && (
+                <button
+                  type="button"
+                  onClick={refreshData}
+                  title={t.common.refresh}
+                  aria-label={t.common.refresh}
+                  className="hr-btn-secondary p-2 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingData ? 'animate-spin' : ''}`} />
+                </button>
+              )}
+            </div>
+          </header>
+        </div>
 
         {/* Page Content */}
         <main className="flex-1 p-6 sm:p-8 max-w-7xl w-full mx-auto">
-          {isCompany ? (
-            <>
-              {activeTab === 'dashboard' && <DashboardPage onNavigate={setActiveTab} />}
-              {activeTab === 'jobs' && (
-                <JobsPage
-                  onViewApplicants={(jobId) => {
-                    setScreeningJobFilter(jobId);
-                    setActiveTab('screening');
-                  }}
-                />
-              )}
-              {activeTab === 'screening' && (
-                <ScreeningPage initialJobFilter={screeningJobFilter} initialStatusFilter="ALL" />
-              )}
-              {activeTab === 'favorites' && (
-                <ScreeningPage
-                  initialJobFilter="ALL"
-                  initialStatusFilter="shortlisted"
-                  favoritesMode
-                />
-              )}
-              {activeTab === 'performance' && <PerformancePage />}
-              {activeTab === 'settings' && <SettingsPage />}
-            </>
-          ) : (
-            <>
-              {activeTab === 'self-eval' && <SelfEvaluatorPage />}
-              {activeTab === 'browse-jobs' && <BrowseJobsPage />}
-              {activeTab === 'my-applications' && <MyApplicationsPage />}
-              {activeTab === 'settings' && <SettingsPage />}
-            </>
-          )}
+          <div key={activeTab} className="hr-tab-panel">
+            {isCompany ? (
+              <>
+                {activeTab === 'dashboard' && <DashboardPage onNavigate={setActiveTab} />}
+                {activeTab === 'jobs' && (
+                  <JobsPage
+                    onViewApplicants={(jobId) => {
+                      setScreeningJobFilter(jobId);
+                      setActiveTab('screening');
+                    }}
+                  />
+                )}
+                {activeTab === 'screening' && (
+                  <ScreeningPage initialJobFilter={screeningJobFilter} initialStatusFilter="ALL" />
+                )}
+                {activeTab === 'favorites' && (
+                  <ScreeningPage
+                    initialJobFilter="ALL"
+                    initialStatusFilter="shortlisted"
+                    favoritesMode
+                  />
+                )}
+                {activeTab === 'employees' && (
+                  <EmployeesPage
+                    onInspectEmployee={(empId) => {
+                      setPerformanceTargetEmpId(empId);
+                      setActiveTab('performance');
+                    }}
+                  />
+                )}
+                {activeTab === 'performance' && (
+                  <PerformancePage initialEmployeeId={performanceTargetEmpId} />
+                )}
+                {activeTab === 'settings' && <SettingsPage />}
+              </>
+            ) : (
+              <>
+                {activeTab === 'self-eval' && <SelfEvaluatorPage />}
+                {activeTab === 'browse-jobs' && <BrowseJobsPage />}
+                {activeTab === 'my-applications' && <MyApplicationsPage />}
+                {activeTab === 'settings' && <SettingsPage />}
+              </>
+            )}
+          </div>
         </main>
       </div>
     </div>

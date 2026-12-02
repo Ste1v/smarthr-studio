@@ -1,6 +1,12 @@
 import React, { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { ErrorBoundary, I18nProvider, ThemeProvider } from '@smarthr/shared';
+import {
+  ErrorBoundary,
+  I18nProvider,
+  LiquidBackground,
+  LiquidSplashIntro,
+  ThemeProvider,
+} from '@smarthr/shared';
 import { Navbar } from './components/Navbar';
 import { LandingPage } from './pages/LandingPage';
 import { JobBoardPage } from './pages/JobBoardPage';
@@ -64,7 +70,8 @@ const AppLayout: React.FC = () => {
   const isWorkspace = location.pathname.startsWith('/app');
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="relative z-10 min-h-screen flex flex-col">
+      {!isWorkspace && <LiquidSplashIntro />}
       {!isWorkspace && <Navbar />}
       <div className="flex-1">
         <Routes>
@@ -88,6 +95,7 @@ export const App: React.FC = () => {
       <ThemeProvider>
         <I18nProvider>
           <BrowserRouter>
+            <LiquidBackground />
             <AuthCallbackRedirector />
             <AppLayout />
           </BrowserRouter>

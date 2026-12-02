@@ -4,6 +4,7 @@ import {
   BarChart3,
   Briefcase,
   Database,
+  Download,
   FileCheck2,
   Loader2,
   PieChart as PieChartIcon,
@@ -31,6 +32,7 @@ import {
 } from 'recharts';
 import { useI18n } from '@smarthr/shared';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { exportApplicationsToCsv, exportEmployeesToCsv } from '../../utils/screeningHelpers';
 
 interface DashboardPageProps {
   onNavigate: (tab: string) => void;
@@ -45,7 +47,7 @@ const STAGE_COLORS: Record<string, string> = {
 };
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { company, jobs, applications, employees, reviews, loadDemoData } = useWorkspace();
 
   const [loadingDemo, setLoadingDemo] = useState(false);
@@ -214,7 +216,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       value: String(metrics.totalEmployees),
       sub: `${metrics.hiredCount} ${t.desktop.kpiHiredCount}`,
       icon: Users,
-      tab: 'performance',
+      tab: 'employees',
     },
     {
       label: t.desktop.kpiAvgPerformance,
@@ -237,7 +239,27 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {(employees.length > 0 || applications.length > 0) && (
+            <button
+              type="button"
+              onClick={() => {
+                if (employees.length > 0) {
+                  exportEmployeesToCsv(employees, reviews, lang);
+                } else {
+                  exportApplicationsToCsv(applications, jobs, lang);
+                }
+              }}
+              className="hr-btn-secondary px-3.5 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              {lang === 'ar'
+                ? 'تصدير Excel'
+                : lang === 'tr'
+                  ? 'Excel Dışa Aktar'
+                  : 'Export Excel'}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onNavigate('jobs')}

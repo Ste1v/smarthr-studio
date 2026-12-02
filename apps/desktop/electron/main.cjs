@@ -7,7 +7,7 @@ const DEV_ORIGIN = 'http://localhost:5174';
 function isSafeExternalUrl(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'mailto:';
   } catch {
     return false;
   }
@@ -44,6 +44,9 @@ function createWindow() {
       : targetUrl.startsWith('file://');
     if (!allowed) {
       event.preventDefault();
+      if (targetUrl.startsWith('mailto:')) {
+        shell.openExternal(targetUrl);
+      }
     }
   });
 

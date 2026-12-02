@@ -1,6 +1,11 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
-import { ErrorBoundary, I18nProvider, ThemeProvider } from '@smarthr/shared';
+import {
+  ErrorBoundary,
+  I18nProvider,
+  LiquidBackground,
+  ThemeProvider,
+} from '@smarthr/shared';
 import { WorkspaceProvider, useWorkspace } from './context/WorkspaceContext';
 import { AuthScreen } from './pages/AuthScreen';
 import { AppShell } from './components/AppShell';
@@ -24,8 +29,11 @@ export const App: React.FC = () => {
     <ErrorBoundary>
       <ThemeProvider>
         <I18nProvider>
+          <LiquidBackground />
           <WorkspaceProvider>
-            <DesktopRouter />
+            <div className="relative z-10 min-h-screen">
+              <DesktopRouter />
+            </div>
           </WorkspaceProvider>
         </I18nProvider>
       </ThemeProvider>

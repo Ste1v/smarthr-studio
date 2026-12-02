@@ -39,11 +39,13 @@ export const JobBoardPage: React.FC = () => {
           .from('jobs')
           .select('*, companies(id, name, slug, industry)')
           .eq('is_active', true)
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })
+          .range(0, 99),
         supabase
           .from('companies')
           .select('id, name, slug, industry, website, created_at')
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })
+          .range(0, 99),
       ]);
 
       if (mounted) {
@@ -106,7 +108,7 @@ export const JobBoardPage: React.FC = () => {
         </div>
       )}
 
-      <div className="space-y-2">
+      <div className="hr-animate-in space-y-2">
         <h1
           className="text-3xl font-bold ltr:tracking-tight rtl:tracking-normal rtl:leading-[1.3]"
           style={{ color: 'var(--text-primary)' }}
@@ -119,7 +121,7 @@ export const JobBoardPage: React.FC = () => {
       </div>
 
       {/* Search, Companies & Department Filter */}
-      <div className="hr-card p-4 space-y-3">
+      <div className="hr-card hr-animate-in hr-stagger-1 p-4 space-y-3">
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
           <div className="relative flex-1 min-w-0">
             <Search

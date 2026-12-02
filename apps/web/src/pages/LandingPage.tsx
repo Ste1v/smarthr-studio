@@ -36,7 +36,7 @@ const WindowsLogoIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-
 export const LandingPage: React.FC = () => {
   const { t } = useI18n();
   const [showOsHelp, setShowOsHelp] = useState(false);
-  const [latestTag, setLatestTag] = useState<string>('v1.0.7');
+  const [latestTag, setLatestTag] = useState<string>('v1.0.8');
 
   useEffect(() => {
     let mounted = true;
@@ -83,13 +83,16 @@ export const LandingPage: React.FC = () => {
 
   return (
     <main className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-16">
-      {/* Hero Section */}
-      <section className="text-center max-w-3xl mx-auto space-y-6">
+      {/* Hero Section — Liquid Glass Showcase Stage */}
+      <section className="hr-card hr-animate-in px-6 py-10 sm:px-12 sm:py-14 text-center max-w-4xl mx-auto space-y-6">
         <div
-          className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold border"
+          className="hr-animate-in hr-stagger-1 inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold border"
           style={{
-            backgroundColor: 'var(--brand-primary-soft)',
-            borderColor: 'var(--border-subtle)',
+            background: 'var(--glass-bg-strong)',
+            backdropFilter: 'blur(16px) saturate(180%)',
+            WebkitBackdropFilter: 'blur(16px) saturate(180%)',
+            borderColor: 'var(--glass-border)',
+            boxShadow: 'var(--glass-highlight), 0 4px 16px rgba(15, 23, 42, 0.05)',
             color: 'var(--brand-primary)',
           }}
         >
@@ -98,21 +101,21 @@ export const LandingPage: React.FC = () => {
         </div>
 
         <h1
-          className="text-4xl sm:text-5xl font-bold ltr:tracking-tight rtl:tracking-normal leading-[1.2] rtl:leading-[1.32]"
+          className="hr-animate-in hr-stagger-2 text-4xl sm:text-5xl font-bold ltr:tracking-tight rtl:tracking-normal leading-[1.2] rtl:leading-[1.32]"
           style={{ color: 'var(--text-primary)' }}
         >
           {t.web.heroTitle}
         </h1>
 
         <p
-          className="text-base sm:text-lg leading-relaxed max-w-2xl mx-auto"
+          className="hr-animate-in hr-stagger-3 text-base sm:text-lg leading-relaxed max-w-2xl mx-auto"
           style={{ color: 'var(--text-secondary)' }}
         >
           {t.web.heroSubtitle}
         </p>
 
         {/* Primary Download & Job Board CTAs */}
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+        <div className="hr-animate-in hr-stagger-4 flex flex-wrap items-center justify-center gap-3 pt-2">
           <a
             href={MAC_URL}
             download={isLocalMac ? 'SmartHR-Studio.dmg' : undefined}
@@ -130,7 +133,9 @@ export const LandingPage: React.FC = () => {
             target={isLocalWin ? undefined : '_blank'}
             rel={isLocalWin ? undefined : 'noopener noreferrer'}
             className="hr-btn-primary inline-flex items-center justify-center gap-2.5 px-6 py-3.5 text-sm shadow-sm w-full sm:w-auto"
-            style={{ backgroundColor: 'var(--brand-accent)' }}
+            style={{
+              background: 'linear-gradient(135deg, var(--brand-primary-hover) 0%, var(--brand-primary) 100%)',
+            }}
           >
             <WindowsLogoIcon className="w-3.5 h-3.5 shrink-0" />
             <span>{t.web.downloadWin}</span>
@@ -156,12 +161,15 @@ export const LandingPage: React.FC = () => {
         </div>
 
         {/* Latest Version Badge Under Download Buttons */}
-        <div className="flex items-center justify-center">
+        <div className="hr-animate-in hr-stagger-5 flex items-center justify-center">
           <span
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border"
             style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-subtle)',
+              background: 'var(--glass-bg)',
+              backdropFilter: 'blur(16px) saturate(180%)',
+              WebkitBackdropFilter: 'blur(16px) saturate(180%)',
+              borderColor: 'var(--glass-border)',
+              boxShadow: 'var(--glass-highlight)',
               color: 'var(--text-secondary)',
             }}
           >
@@ -214,10 +222,13 @@ export const LandingPage: React.FC = () => {
         </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          {features.map((feat) => {
+          {features.map((feat, idx) => {
             const Icon = feat.icon;
             return (
-              <div key={feat.title} className="hr-card p-6 space-y-3 text-start">
+              <div
+                key={feat.title}
+                className={`hr-card hr-glass-hover hr-animate-in hr-stagger-${Math.min(idx + 2, 5)} p-6 space-y-3 text-start`}
+              >
                 <div
                   className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                   style={{
@@ -240,10 +251,7 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* Direct Portal Preview Callout */}
-      <section
-        className="hr-card p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-start"
-        style={{ backgroundColor: 'var(--bg-surface)' }}
-      >
+      <section className="hr-card hr-glass-hover p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-start">
         <div className="space-y-1.5 min-w-0 flex-1">
           <div
             className="inline-flex items-center gap-2 text-xs font-semibold"

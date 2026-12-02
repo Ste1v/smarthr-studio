@@ -576,3 +576,114 @@ create policy "Company members can read own CVs"
     bucket_id = 'cvs'
     and (storage.foldername(name))[1] = public.get_my_company_id()::text
   );
+
+
+-- ============================================================================
+-- Synced Extensions: Rubric, Recruiter Notes, Interview Questions, Departments
+-- ============================================================================
+
+ALTER TABLE public.applications
+  ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS ai_rubric jsonb,
+  ADD COLUMN IF NOT EXISTS recruiter_notes text DEFAULT '',
+  ADD COLUMN IF NOT EXISTS interview_questions jsonb;
+
+ALTER TABLE public.individual_cv_evaluations
+  ADD COLUMN IF NOT EXISTS rubric jsonb;
+
+CREATE INDEX IF NOT EXISTS idx_applications_user_id ON public.applications (user_id);
+CREATE INDEX IF NOT EXISTS idx_jobs_company_active_created ON public.jobs (company_id, is_active, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_employees_company_email_unique ON public.employees (company_id, lower(email));
+
+CREATE TABLE IF NOT EXISTS public.company_departments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  company_id uuid NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (company_id, name)
+);
+
+ALTER TABLE public.company_departments ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.company_departments TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_my_applications()
+RETURNS TABLE (
+  id uuid,
+  job_id uuid,
+  company_id uuid,
+  candidate_name text,
+  candidate_email text,
+  status text,
+  ai_score integer,
+  created_at timestamptz,
+  job_title text,
+  job_department text,
+  company_name text
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT
+    a.id,
+    a.job_id,
+    a.company_id,
+    a.candidate_name,
+    a.candidate_email,
+    a.status,
+    a.ai_score,
+    a.created_at,
+    j.title AS job_title,
+    j.department AS job_department,
+    c.name AS company_name
+  FROM public.applications a
+  LEFT JOIN public.jobs j ON j.id = a.job_id
+  LEFT JOIN public.companies c ON c.id = a.company_id
+  WHERE a.user_id = auth.uid()
+     OR lower(a.candidate_email) = lower(coalesce((SELECT email FROM public.profiles WHERE id = auth.uid()), ''))
+  ORDER BY a.created_at DESC
+  LIMIT 100;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_my_applications() TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.rename_company_department(p_old_name text, p_new_name text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_company_id uuid;
+  v_old text := trim(coalesce(p_old_name, ''));
+  v_new text := trim(coalesce(p_new_name, ''));
+BEGIN
+  IF v_old = '' OR v_new = '' OR v_old = v_new THEN
+    RETURN;
+  END IF;
+
+  SELECT company_id INTO v_company_id
+  FROM public.profiles
+  WHERE id = auth.uid() AND role = 'company';
+
+  IF v_company_id IS NULL THEN
+    RAISE EXCEPTION 'Unauthorized: company role required';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.company_departments
+    WHERE company_id = v_company_id AND name = v_new
+  ) THEN
+    UPDATE public.employees SET department = v_new WHERE company_id = v_company_id AND department = v_old;
+    UPDATE public.jobs SET department = v_new WHERE company_id = v_company_id AND department = v_old;
+  ELSE
+    UPDATE public.company_departments SET name = v_new WHERE company_id = v_company_id AND name = v_old;
+    INSERT INTO public.company_departments (company_id, name) VALUES (v_company_id, v_new) ON CONFLICT (company_id, name) DO NOTHING;
+    UPDATE public.employees SET department = v_new WHERE company_id = v_company_id AND department = v_old;
+    UPDATE public.jobs SET department = v_new WHERE company_id = v_company_id AND department = v_old;
+  END IF;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.rename_company_department(text, text) TO authenticated;

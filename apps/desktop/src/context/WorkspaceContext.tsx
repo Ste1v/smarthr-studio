@@ -535,19 +535,24 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const signOut = async () => {
     const supabase = getSupabaseClient();
-    if (supabase && !isDemoSession) {
-      await supabase.auth.signOut();
+    try {
+      if (supabase && !isDemoSession) {
+        await supabase.auth.signOut({ scope: 'local' });
+      }
+    } catch {
+      // Always clear local session even if network signOut fails
+    } finally {
+      writeDemoStore(null);
+      setIsDemoSession(false);
+      setProfile(null);
+      setCompany(null);
+      setJobs([]);
+      setApplications([]);
+      setEmployees([]);
+      setCustomDepartments([]);
+      setReviews([]);
+      setIndividualEvaluations([]);
     }
-    writeDemoStore(null);
-    setIsDemoSession(false);
-    setProfile(null);
-    setCompany(null);
-    setJobs([]);
-    setApplications([]);
-    setEmployees([]);
-    setCustomDepartments([]);
-    setReviews([]);
-    setIndividualEvaluations([]);
   };
 
   const createJob = async (input: {

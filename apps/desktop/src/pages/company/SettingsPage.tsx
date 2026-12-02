@@ -37,7 +37,7 @@ export const SettingsPage: React.FC = () => {
   const appVersion =
     (typeof window !== 'undefined' &&
       (window as unknown as { smartHRDesktop?: { version?: string } }).smartHRDesktop?.version) ||
-    '1.0.8';
+    '1.0.9';
 
   async function handleCopyUrl() {
     if (!portalUrl) return;

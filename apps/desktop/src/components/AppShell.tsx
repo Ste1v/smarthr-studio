@@ -85,26 +85,99 @@ export const AppShell: React.FC = () => {
 
   return (
     <div className="min-h-screen flex p-2 sm:p-3 gap-2 sm:gap-3">
-      {/* Mobile Sidebar Backdrop */}
+      {/* Mobile Sidebar Backdrop & Drawer (Only rendered when toggled on < lg) */}
       {mobileMenuOpen && (
-        <div
-          aria-hidden="true"
-          onClick={() => setMobileMenuOpen(false)}
-          className="fixed inset-0 z-30 lg:hidden"
-          style={{
-            background: 'var(--glass-modal-overlay)',
-            backdropFilter: 'blur(12px)',
-            WebkitBackdropFilter: 'blur(12px)',
-          }}
-        />
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 z-40 lg:hidden"
+            style={{
+              background: 'var(--glass-modal-overlay)',
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
+            }}
+          />
+          <aside className="fixed top-3 bottom-3 start-3 z-50 lg:hidden w-64 rounded-[24px] hr-glass-modal flex flex-col justify-between p-4 select-none hr-tab-panel">
+            <div className="space-y-6 overflow-y-auto">
+              <div className="px-2 pt-1 flex items-center justify-between gap-2">
+                <BrandLogo inverted={darkSidebar} />
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label={t.common.close}
+                  className="p-1.5 rounded-xl hover:opacity-75 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <nav className="space-y-1">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        if (item.id === 'screening') setScreeningJobFilter('ALL');
+                        if (item.id === 'performance') setPerformanceTargetEmpId(null);
+                        setActiveTab(item.id);
+                        setMobileMenuOpen(false);
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer"
+                      style={{
+                        backgroundColor: active ? 'var(--sidebar-active-bg)' : 'transparent',
+                        color: active ? 'var(--sidebar-active-text)' : 'var(--sidebar-text)',
+                        boxShadow: active ? 'var(--sidebar-active-shadow)' : 'none',
+                      }}
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {'badge' in item && typeof item.badge === 'number' && item.badge > 0 && (
+                        <span
+                          className="px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 leading-none"
+                          style={{
+                            backgroundColor: 'var(--sidebar-badge-bg)',
+                            color: 'var(--sidebar-badge-text)',
+                            border: '1px solid var(--sidebar-badge-border)',
+                          }}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+            <div className="pt-4 border-t space-y-3" style={{ borderColor: 'var(--sidebar-border)' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  signOut();
+                }}
+                className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer"
+                style={{
+                  color: 'var(--status-danger-text)',
+                  backgroundColor: 'var(--status-danger-bg)',
+                }}
+              >
+                <LogOut className="w-4 h-4 shrink-0" />
+                <span>{t.common.signOut}</span>
+              </button>
+            </div>
+          </aside>
+        </>
       )}
 
-      {/* Floating Liquid Glass Sidebar (Responsive Drawer on Mobile, Sticky on Desktop) */}
+      {/* Desktop Floating Liquid Glass Sidebar (Always visible on lg+ in both RTL & LTR) */}
       <aside
-        className={`w-64 shrink-0 rounded-[24px] hr-glass-sidebar flex flex-col justify-between p-4 select-none z-40 transition-transform duration-200 ${
+        className={`hidden lg:flex w-64 shrink-0 rounded-[24px] hr-glass-sidebar flex-col justify-between p-4 select-none sticky top-3 h-[calc(100vh-1.5rem)] ${
           isMac ? 'pt-9' : ''
-        } fixed lg:sticky top-3 bottom-3 lg:h-[calc(100vh-1.5rem)] start-3 lg:start-auto ${
-          mobileMenuOpen ? 'translate-x-0' : 'ltr:-translate-x-[120%] rtl:translate-x-[120%] lg:translate-x-0'
         }`}
       >
         <div className="space-y-6">
@@ -261,6 +334,16 @@ export const AppShell: React.FC = () => {
                   <RefreshCw className={`w-3.5 h-3.5 ${loadingData ? 'animate-spin' : ''}`} />
                 </button>
               )}
+              <button
+                type="button"
+                onClick={signOut}
+                title={t.common.signOut}
+                className="hr-btn-secondary px-2.5 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                style={{ color: 'var(--status-danger-text)' }}
+              >
+                <LogOut className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">{t.common.signOut}</span>
+              </button>
             </div>
           </header>
         </div>

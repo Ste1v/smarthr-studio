@@ -646,6 +646,7 @@ AS $$
   LIMIT 100;
 $$;
 
+REVOKE EXECUTE ON FUNCTION public.get_my_applications() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_my_applications() TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.rename_company_department(p_old_name text, p_new_name text)
@@ -686,4 +687,5 @@ BEGIN
 END;
 $$;
 
+REVOKE EXECUTE ON FUNCTION public.rename_company_department(text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rename_company_department(text, text) TO authenticated;

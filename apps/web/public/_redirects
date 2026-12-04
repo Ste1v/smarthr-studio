@@ -1,1 +1,11 @@
-/*  /index.html  200
+/.env            /404.html  404!
+/.env.*          /404.html  404!
+/.git            /404.html  404!
+/.git/*          /404.html  404!
+/.github/*       /404.html  404!
+/.htaccess       /404.html  404!
+/.htpasswd       /404.html  404!
+/.DS_Store       /404.html  404!
+/package.json    /404.html  404!
+/supabase/*      /404.html  404!
+/*               /index.html 200

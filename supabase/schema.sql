@@ -183,6 +183,9 @@ begin
     if new.company_id is distinct from old.company_id then
       raise exception 'Updating profile company_id is not permitted';
     end if;
+    if new.email is distinct from old.email then
+      raise exception 'Updating profile email directly is not permitted';
+    end if;
   end if;
   return new;
 end;
@@ -641,7 +644,10 @@ AS $$
   LEFT JOIN public.jobs j ON j.id = a.job_id
   LEFT JOIN public.companies c ON c.id = a.company_id
   WHERE a.user_id = auth.uid()
-     OR lower(a.candidate_email) = lower(coalesce((SELECT email FROM public.profiles WHERE id = auth.uid()), ''))
+     OR (
+       coalesce(nullif(auth.jwt() ->> 'email', ''), '') <> ''
+       AND lower(a.candidate_email) = lower(auth.jwt() ->> 'email')
+     )
   ORDER BY a.created_at DESC
   LIMIT 100;
 $$;

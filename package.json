@@ -1,6 +1,6 @@
 {
   "name": "smarthr-studio",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "private": true,
   "description": "SmartHR Studio — AI-powered HR Screening, Performance & Career Platform (Web Portal + Cross-Platform Desktop App)",
   "workspaces": [

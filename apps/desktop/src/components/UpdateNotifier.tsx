@@ -8,6 +8,20 @@ const WIN_FALLBACK_URL =
 const MAC_FALLBACK_URL =
   'https://github.com/Ste1v/smarthr-studio/releases/latest/download/SmartHR-Studio-arm64.dmg';
 
+function isTrustedReleaseUrl(raw?: string): raw is string {
+  if (!raw) return false;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:') return false;
+    return (
+      (parsed.hostname === 'github.com' && parsed.pathname.startsWith('/Ste1v/smarthr-studio/')) ||
+      parsed.hostname === 'objects.githubusercontent.com'
+    );
+  } catch {
+    return false;
+  }
+}
+
 function parseSemver(raw: string): [number, number, number] {
   const clean = raw.replace(/^v/i, '').split('-')[0];
   const parts = clean.split('.').map((n) => parseInt(n, 10) || 0);
@@ -84,12 +98,17 @@ export const UpdateNotifier: React.FC = () => {
               assets.find((a) => a.name?.endsWith('.dmg'))
             : assets.find((a) => a.name?.endsWith('.exe'));
 
+          const candidateDownloadUrl = isTrustedReleaseUrl(preferredAsset?.browser_download_url)
+            ? preferredAsset!.browser_download_url
+            : isTrustedReleaseUrl(data.html_url)
+              ? data.html_url
+              : isMac
+                ? MAC_FALLBACK_URL
+                : WIN_FALLBACK_URL;
+
           setUpdateInfo({
             tag: data.tag_name,
-            downloadUrl:
-              preferredAsset?.browser_download_url ||
-              data.html_url ||
-              (isMac ? MAC_FALLBACK_URL : WIN_FALLBACK_URL),
+            downloadUrl: candidateDownloadUrl,
             mandatory: isSecurity || expiredGrace,
             isSecurity,
             daysLeft,

@@ -23,7 +23,7 @@ cp .env.example .env
 ```
 
 - `VITE_SUPABASE_URL` & `VITE_SUPABASE_ANON_KEY` — From your Supabase project settings.
-- `VITE_GEMINI_API_KEY` — From Google AI Studio (`gemini-2.5-flash`).
+- **Gemini API key:** do NOT put it in `.env` or any `VITE_` variable (those are bundled into the public app). Store `GEMINI_API_KEY` in Supabase Edge Function Secrets instead (see `supabase/functions/ai-gateway`).
 - `VITE_WEB_APP_URL` — Your deployed Web Portal URL (e.g. `https://smarthr-studio.vercel.app`) used to generate Direct Apply Links in the Desktop App.
 - `VITE_DOWNLOAD_WIN_URL` & `VITE_DOWNLOAD_MAC_URL` — GitHub Releases URLs for the `.exe` and `.dmg` download buttons.
 

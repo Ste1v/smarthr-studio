@@ -323,17 +323,11 @@ export const AppShell: React.FC = () => {
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
         <UpdateNotifier />
-        {/* Floating Liquid Glass Topbar with Soft Frosted Scroll Backdrop */}
+        {/* Floating Liquid Glass Topbar with Deep Frosted Scroll Backdrop */}
         <div className="sticky top-0 z-20 pt-3 pb-2">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 -top-3 bottom-0 -z-10"
-            style={{
-              backdropFilter: 'blur(18px) saturate(180%)',
-              WebkitBackdropFilter: 'blur(18px) saturate(180%)',
-              maskImage: 'linear-gradient(to bottom, black 68%, transparent 100%)',
-              WebkitMaskImage: 'linear-gradient(to bottom, black 68%, transparent 100%)',
-            }}
+            className="pointer-events-none absolute inset-x-0 -top-3 bottom-0 -z-10 hr-sticky-veil"
           />
           <header
             className={`h-14 px-5 rounded-2xl flex items-center justify-between gap-4 hr-glass-bar ${

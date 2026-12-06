@@ -78,10 +78,16 @@ const LEGAL_COPY: Record<Language, LegalDocBundle> = {
         ],
       },
       {
-        title: '5. التخزين المحلي والاحتفاظ بالبيانات وحقوق المستخدم',
+        title: '5. التخزين المحلي والاحتفاظ بالبيانات وحقوق أصحاب البيانات (PDPL / KVKK / GDPR)',
         paragraphs: [
           'تستخدم المنصة التخزين المحلي في المتصفح أو التطبيق لحفظ تفضيلات اللغة والمظهر وجلسة الدخول الآمنة وبيانات الوضع التجريبي المحلي فقط، ولا نستخدم ملفات تتبّع إعلانية أو نبيع بيانات المستخدمين لأي طرف ثالث.',
-          'يحق للمستخدم في أي وقت حذف تقييماته الذاتية، كما يحق للشركات حذف الوظائف وطلبات التوظيف وملفات السير الذاتية المرتبطة بها من مساحتها.',
+          'بما يتوافق مع مبادئ حماية البيانات الشخصية (بما في ذلك نظام حماية البيانات الشخصية السعودي PDPL، وقانون حماية البيانات التركي KVKK رقم 6698، واللائحة الأوروبية GDPR)، يملك صاحب البيانات حق الاطلاع على بياناته، وطلب تصحيحها، وحذف تقييماته الذاتية، وسحب موافقته في أي وقت. كما تتحمل الشركات المعلِنة مسؤولية الاستجابة لطلبات حذف أو تعديل بيانات المرشحين المحفوظة داخل مساحتها.',
+        ],
+      },
+      {
+        title: '6. الحد العمري ومزودو البنية السحابية الخارجية',
+        paragraphs: [
+          'المنصة مخصّصة للاستخدام المهني لمن بلغ سن الثامنة عشرة (18) عاماً فأكثر، ولا نجمع بيانات القُصّر عن قصد. تعتمد المنصة في الاستضافة والتخزين والمعالجة على مزودي خدمات سحابية موثوقين (مثل Supabase وNetlify وGoogle Gemini API)، وتخضع عملياتهم الفنية لسياسات الأمان والامتثال الخاصة بهم.',
         ],
       },
     ],
@@ -125,9 +131,16 @@ const LEGAL_COPY: Record<Language, LegalDocBundle> = {
         ],
       },
       {
-        title: '6. تعليق الحسابات وتعديل الشروط',
+        title: '6. التعويض وإبراء الذمة (Indemnification) والقوة القاهرة',
         paragraphs: [
-          'تحتفظ المنصة بحق تقييد أو إيقاف أي حساب أو حجب أي طلبات يثبت مخالفتها لهذه الشروط أو إضرارها بأمن واستقرار الخدمة. كما يجوز تحديث هذه الشروط وسياسة الخصوصية عند تطوير المميزات، ويُعد استمرار الاستخدام بعد نشر التحديث موافقةً على النسخة المحدّثة.',
+          'يوافق كل مستخدم وشركة على تعويض منصة SmartHR Studio ومطوريها وإبراء ذمتهم من أي مطالبات أو دعاوى أو غرامات أو أضرار تنشأ عن مخالفته لهذه الشروط، أو عن بيانات غير مشروعة قام برفعها، أو عن أي نزاعات عمالية أو قرارات توظيف اتخذها اعتماداً على المنصة.',
+          'لا تتحمل المنصة أي مسؤولية عن أي تأخير أو تعذّر في الخدمة ناتج عن ظروف القوة القاهرة أو أعطال الإنترنت أو انقطاع مزودي الخدمات السحابية أو نماذج الذكاء الاصطناعي الخارجية. كما لا تُعد أي مخرجات أو نصوص داخل المنصة استشارة قانونية أو عمالية رسمية.',
+        ],
+      },
+      {
+        title: '7. استقلالية البنود وتعليق الحسابات وتعديل الشروط',
+        paragraphs: [
+          'تحتفظ المنصة بحق تقييد أو إيقاف أي حساب أو حجب أي طلبات يثبت مخالفتها لهذه الشروط أو إضرارها بأمن واستقرار الخدمة. وإذا تبيّن بطلان أو عدم نفاذ أي بند من هذه الشروط بموجب نظام معيّن، تبقى بقية البنود سارية ونافذة بالكامل. ويجوز تحديث هذه الشروط وسياسة الخصوصية عند تطوير المميزات، ويُعد استمرار الاستخدام بعد النشر موافقةً على النسخة المحدّثة.',
         ],
       },
     ],
@@ -181,10 +194,16 @@ const LEGAL_COPY: Record<Language, LegalDocBundle> = {
         ],
       },
       {
-        title: '5. Local Storage, Retention & User Rights',
+        title: '5. Local Storage, Retention & Data Subject Rights (GDPR / KVKK / PDPL)',
         paragraphs: [
           'SmartHR Studio uses browser/app local storage solely for language/theme preferences, authenticated sessions, and optional offline demo mode state. We never use third-party advertising trackers or sell personal data.',
-          'Individual users may delete their saved CV evaluations at any time, and companies may delete jobs, applications, and associated CV files within their workspace.',
+          'In alignment with international data-protection principles (including GDPR, Turkish KVKK Law No. 6698, and PDPL), data subjects have the right to access, rectify, delete their saved self-evaluations, and withdraw consent. Hiring companies remain independently responsible for fulfilling candidate deletion or access requests within their own workspace.',
+        ],
+      },
+      {
+        title: '6. Age Eligibility (18+) & Third-Party Sub-Processors',
+        paragraphs: [
+          'SmartHR Studio is intended strictly for professional use by individuals aged 18 and older; we do not knowingly collect data from minors. Core hosting, authentication, and AI inference rely on established cloud sub-processors (including Supabase, Netlify, and Google Gemini API), governed by their respective security and availability standards.',
         ],
       },
     ],
@@ -228,9 +247,16 @@ const LEGAL_COPY: Record<Language, LegalDocBundle> = {
         ],
       },
       {
-        title: '6. Account Suspension & Updates to Terms',
+        title: '6. Indemnification, Force Majeure & No Legal Advice',
         paragraphs: [
-          'We reserve the right to suspend or restrict accounts or block submissions that violate these Terms or threaten platform security. We may update these Terms and the Privacy Policy periodically; continued use constitutes acceptance of the revised terms.',
+          'You agree to indemnify, defend, and hold harmless SmartHR Studio and its creators from any third-party claims, regulatory fines, employment disputes, or damages arising out of your breach of these Terms, unlawful content you upload, or hiring decisions made by your organization.',
+          'SmartHR Studio shall not be liable for delays or service interruptions caused by Force Majeure events or third-party cloud/AI provider outages. Nothing on this platform constitutes formal legal, employment, or compliance advice.',
+        ],
+      },
+      {
+        title: '7. Severability, Account Suspension & Updates',
+        paragraphs: [
+          'We reserve the right to suspend or restrict accounts or block submissions that violate these Terms or threaten platform security. If any clause is held unenforceable under applicable law, all remaining clauses remain in full force and effect. Continued use after updates constitutes acceptance of the revised Terms.',
         ],
       },
     ],
@@ -283,10 +309,16 @@ const LEGAL_COPY: Record<Language, LegalDocBundle> = {
         ],
       },
       {
-        title: '5. Yerel Depolama, Saklama Süresi ve Kullanıcı Hakları',
+        title: '5. Yerel Depolama, Saklama ve İlgili Kişi Hakları (KVKK / GDPR)',
         paragraphs: [
           'Tarayıcı/uygulama yerel depolaması yalnızca dil/tema tercihleri, güvenli oturum ve çevrimdışı demo verileri için kullanılır; reklam takip çerezleri kullanılmaz ve veriler üçüncü taraflara satılmaz.',
-          'Bireysel kullanıcılar kendi CV analizlerini, şirketler ise iş ilanlarını, başvuruları ve CV dosyalarını çalışma alanlarından diledikleri zaman silebilir.',
+          '6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) m. 11 ve GDPR ilkeleri doğrultusunda kullanıcılar verilerine erişme, düzeltme, silme ve açık rızalarını geri çekme hakkına sahiptir. Şirket çalışma alanındaki aday başvurularına ilişkin silme ve bilgi taleplerinin karşılanması ilgili şirketin sorumluluğundadır.',
+        ],
+      },
+      {
+        title: '6. Yaş Sınırı (18+) ve Üçüncü Taraf Altyapı Sağlayıcıları',
+        paragraphs: [
+          'Platform yalnızca 18 yaş ve üzeri bireylerin profesyonel kullanımına yöneliktir. Barındırma, kimlik doğrulama ve yapay zeka çıkarımı için güvenilir bulut sağlayıcıları (Supabase, Netlify, Google Gemini API) kullanılmaktadır.',
         ],
       },
     ],
@@ -329,9 +361,16 @@ const LEGAL_COPY: Record<Language, LegalDocBundle> = {
         ],
       },
       {
-        title: '6. Hesap Askıya Alma ve Güncellemeler',
+        title: '6. Tazminat (İbra), Mücbir Sebep ve Hukuki Danışmanlık Reddi',
         paragraphs: [
-          'Güvenliği tehdit eden veya koşulları ihlal eden hesaplar kısıtlanabilir ya da askıya alınabilir. Bu koşullar gerektiğinde güncellenebilir ve kullanımın sürdürülmesi güncel metnin kabulü anlamına gelir.',
+          'Kullanıcılar ve şirketler; bu koşulların ihlalinden, hukuka aykırı veri yüklemelerinden veya işe alım kararlarından doğabilecek her türlü üçüncü taraf talebi, idari ceza ve zarara karşı SmartHR Studio’yu ve geliştiricilerini tazmin etmeyi ve ibra etmeyi kabul eder.',
+          'Mücbir sebep halleri veya harici bulut/yapay zeka servis kesintilerinden kaynaklanan aksaklıklardan platform sorumlu tutulamaz. Platform çıktıları resmi hukuki veya İK danışmanlığı niteliği taşımaz.',
+        ],
+      },
+      {
+        title: '7. Bölünebilirlik, Hesap Askıya Alma ve Güncellemeler',
+        paragraphs: [
+          'Güvenliği tehdit eden veya koşulları ihlal eden hesaplar kısıtlanabilir ya da askıya alınabilir. Herhangi bir hükmün geçersiz sayılması diğer hükümlerin geçerliliğini etkilemez. Güncellemeler sonrası kullanımın sürdürülmesi yeni metnin kabulü anlamına gelir.',
         ],
       },
     ],

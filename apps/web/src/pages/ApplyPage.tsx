@@ -44,6 +44,7 @@ export const ApplyPage: React.FC = () => {
   const [cvText, setCvText] = useState('');
   const [pdfStatus, setPdfStatus] = useState<'idle' | 'extracting' | 'done' | 'error'>('idle');
 
+  const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -532,27 +533,43 @@ export const ApplyPage: React.FC = () => {
           </div>
         )}
 
-        <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-          {legal.applyConsentNotice}{' '}
-          <button
-            type="button"
-            onClick={() => setLegalDoc('privacy')}
-            className="underline font-semibold cursor-pointer"
-            style={{ color: 'var(--brand-primary)' }}
-          >
-            {legal.switchToPrivacy}
-          </button>{' '}
-          {legal.andWord}{' '}
-          <button
-            type="button"
-            onClick={() => setLegalDoc('terms')}
-            className="underline font-semibold cursor-pointer"
-            style={{ color: 'var(--brand-primary)' }}
-          >
-            {legal.switchToTerms}
-          </button>
-          .
-        </p>
+        <label
+          className="flex items-start gap-2.5 text-xs leading-relaxed cursor-pointer p-3 rounded-xl border"
+          style={{
+            backgroundColor: 'var(--bg-app)',
+            borderColor: 'var(--border-subtle)',
+            color: 'var(--text-secondary)',
+          }}
+        >
+          <input
+            type="checkbox"
+            required
+            checked={acceptedLegal}
+            onChange={(e) => setAcceptedLegal(e.target.checked)}
+            className="mt-0.5 w-4 h-4 rounded accent-[var(--brand-primary)] shrink-0 cursor-pointer"
+          />
+          <span>
+            {legal.applyConsentNotice}{' '}
+            <button
+              type="button"
+              onClick={() => setLegalDoc('privacy')}
+              className="underline font-semibold cursor-pointer"
+              style={{ color: 'var(--brand-primary)' }}
+            >
+              {legal.switchToPrivacy}
+            </button>{' '}
+            {legal.andWord}{' '}
+            <button
+              type="button"
+              onClick={() => setLegalDoc('terms')}
+              className="underline font-semibold cursor-pointer"
+              style={{ color: 'var(--brand-primary)' }}
+            >
+              {legal.switchToTerms}
+            </button>
+            .
+          </span>
+        </label>
 
         <button
           type="submit"

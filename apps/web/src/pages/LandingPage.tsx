@@ -36,7 +36,7 @@ const WindowsLogoIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-
 export const LandingPage: React.FC = () => {
   const { t } = useI18n();
   const [showOsHelp, setShowOsHelp] = useState(false);
-  const [latestTag, setLatestTag] = useState<string>('v1.0.11');
+  const [latestTag, setLatestTag] = useState<string>('v1.0.12');
 
   useEffect(() => {
     let mounted = true;

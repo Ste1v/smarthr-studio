@@ -31,6 +31,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBackToWebsite }) => {
   const [companyName, setCompanyName] = useState('');
   const [industry, setIndustry] = useState('');
 
+  const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
@@ -82,24 +83,28 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBackToWebsite }) => {
 
   return (
     <div className="min-h-screen flex flex-col text-start">
-      {/* Floating Liquid Glass Topbar */}
-      <div className="px-4 sm:px-6 pt-3">
-        <header className="max-w-5xl mx-auto px-4 sm:px-5 py-3 rounded-2xl hr-glass-bar flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+      {/* Sticky Frosted Liquid Glass Topbar */}
+      <div className="sticky top-0 z-30 px-3 sm:px-6 pt-3 pb-2">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 bottom-0 -z-10 hr-sticky-veil"
+        />
+        <header className="max-w-5xl mx-auto px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-2xl hr-glass-bar flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             {onBackToWebsite && (
               <button
                 type="button"
                 onClick={onBackToWebsite}
-                className="hr-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                className="hr-btn-secondary px-2.5 sm:px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
               >
                 <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
-                <span>{t.auth.backToWebsite}</span>
+                <span className="hidden sm:inline">{t.auth.backToWebsite}</span>
               </button>
             )}
             <BrandLogo />
           </div>
-          <div className="flex items-center gap-2.5">
-            <ThemeSwitcher />
+          <div className="flex items-center gap-2 shrink-0">
+            <ThemeSwitcher compact />
             <LanguageSwitcher />
           </div>
         </header>
@@ -340,6 +345,39 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBackToWebsite }) => {
                     className="hr-input w-full px-3.5 py-2.5 text-sm"
                   />
                 </div>
+              )}
+
+              {mode === 'signup' && (
+                <label className="flex items-start gap-2.5 text-xs leading-relaxed cursor-pointer pt-1" style={{ color: 'var(--text-secondary)' }}>
+                  <input
+                    type="checkbox"
+                    required
+                    checked={acceptedLegal}
+                    onChange={(e) => setAcceptedLegal(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded accent-[var(--brand-primary)] shrink-0 cursor-pointer"
+                  />
+                  <span>
+                    {legal.consentPrefix}{' '}
+                    <button
+                      type="button"
+                      onClick={() => setLegalDoc('privacy')}
+                      className="underline font-semibold cursor-pointer"
+                      style={{ color: 'var(--brand-primary)' }}
+                    >
+                      {legal.switchToPrivacy}
+                    </button>{' '}
+                    {legal.andWord}{' '}
+                    <button
+                      type="button"
+                      onClick={() => setLegalDoc('terms')}
+                      className="underline font-semibold cursor-pointer"
+                      style={{ color: 'var(--brand-primary)' }}
+                    >
+                      {legal.switchToTerms}
+                    </button>
+                    .
+                  </span>
+                </label>
               )}
 
               {errorMsg && (

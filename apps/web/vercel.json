@@ -4,6 +4,16 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
+    { "source": "/.env", "destination": "/404.html" },
+    { "source": "/.env.(.*)", "destination": "/404.html" },
+    { "source": "/.git", "destination": "/404.html" },
+    { "source": "/.git/(.*)", "destination": "/404.html" },
+    { "source": "/.github/(.*)", "destination": "/404.html" },
+    { "source": "/.htaccess", "destination": "/404.html" },
+    { "source": "/.htpasswd", "destination": "/404.html" },
+    { "source": "/.DS_Store", "destination": "/404.html" },
+    { "source": "/package.json", "destination": "/404.html" },
+    { "source": "/supabase/(.*)", "destination": "/404.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [

@@ -376,7 +376,10 @@ export const EmployeesPage: React.FC<EmployeesPageProps> = ({ onInspectEmployee 
                 tabIndex={0}
                 onClick={() => setSelectedDept(dept)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') setSelectedDept(dept);
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedDept(dept);
+                  }
                 }}
                 className={`hr-card hr-glass-hover p-4 text-start space-y-2 cursor-pointer relative ${
                   menuOpen ? 'z-30' : ''
@@ -664,13 +667,21 @@ export const EmployeesPage: React.FC<EmployeesPageProps> = ({ onInspectEmployee 
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              if (!renameValue.trim()) return;
+              if (deptBusy || !renameValue.trim()) return;
               const old = renamingDept;
               const next = renameValue.trim();
-              await renameDepartment(old, next);
-              if (selectedDept === old) setSelectedDept(next);
-              setRenamingDept(null);
-              showToast(L.deptRenamed);
+              setDeptBusy(true);
+              setErrorMsg('');
+              try {
+                await renameDepartment(old, next);
+                if (selectedDept === old) setSelectedDept(next);
+                setRenamingDept(null);
+                showToast(L.deptRenamed);
+              } catch (err) {
+                setErrorMsg(err instanceof Error ? err.message : t.common.errorOccurred);
+              } finally {
+                setDeptBusy(false);
+              }
             }}
             className="hr-glass-modal hr-animate-in w-full max-w-sm p-6 space-y-4"
           >
@@ -751,12 +762,22 @@ export const EmployeesPage: React.FC<EmployeesPageProps> = ({ onInspectEmployee 
               </button>
               <button
                 type="button"
+                disabled={deptBusy}
                 onClick={async () => {
+                  if (deptBusy) return;
                   const target = deletingDept;
-                  await deleteDepartment(target);
-                  if (selectedDept === target) setSelectedDept('ALL');
-                  setDeletingDept(null);
-                  showToast(L.deptDeleted);
+                  setDeptBusy(true);
+                  setErrorMsg('');
+                  try {
+                    await deleteDepartment(target);
+                    if (selectedDept === target) setSelectedDept('ALL');
+                    setDeletingDept(null);
+                    showToast(L.deptDeleted);
+                  } catch (err) {
+                    setErrorMsg(err instanceof Error ? err.message : t.common.errorOccurred);
+                  } finally {
+                    setDeptBusy(false);
+                  }
                 }}
                 className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
                 style={{

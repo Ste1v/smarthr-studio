@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import {
   ErrorBoundary,
   I18nProvider,
@@ -8,12 +9,17 @@ import {
   ThemeProvider,
 } from '@smarthr/shared';
 import { Navbar } from './components/Navbar';
+import { Footer } from './components/Footer';
 import { LandingPage } from './pages/LandingPage';
 import { JobBoardPage } from './pages/JobBoardPage';
 import { ApplyPage } from './pages/ApplyPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { EmailConfirmedPage } from './pages/EmailConfirmedPage';
-import { WorkspacePage } from './pages/WorkspacePage';
+import { LegalPage } from './pages/LegalPage';
+
+const WorkspacePage = lazy(() =>
+  import('./pages/WorkspacePage').then((m) => ({ default: m.WorkspacePage }))
+);
 
 const AuthCallbackRedirector: React.FC = () => {
   const location = useLocation();
@@ -74,17 +80,28 @@ const AppLayout: React.FC = () => {
       {!isWorkspace && <LiquidSplashIntro />}
       {!isWorkspace && <Navbar />}
       <div className="flex-1">
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/jobs" element={<JobBoardPage />} />
-          <Route path="/apply/:companySlug" element={<ApplyPage />} />
-          <Route path="/apply/:companySlug/:jobId" element={<ApplyPage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
-          <Route path="/email-confirmed" element={<EmailConfirmedPage />} />
-          <Route path="/app/*" element={<WorkspacePage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense
+          fallback={
+            <div className="min-h-[60vh] flex items-center justify-center">
+              <Loader2 className="w-7 h-7 animate-spin" style={{ color: 'var(--brand-primary)' }} />
+            </div>
+          }
+        >
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/jobs" element={<JobBoardPage />} />
+            <Route path="/apply/:companySlug" element={<ApplyPage />} />
+            <Route path="/apply/:companySlug/:jobId" element={<ApplyPage />} />
+            <Route path="/privacy" element={<LegalPage docType="privacy" />} />
+            <Route path="/terms" element={<LegalPage docType="terms" />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/email-confirmed" element={<EmailConfirmedPage />} />
+            <Route path="/app/*" element={<WorkspacePage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </div>
+      {!isWorkspace && <Footer />}
     </div>
   );
 };

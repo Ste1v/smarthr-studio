@@ -11,8 +11,10 @@ import {
 } from 'lucide-react';
 import {
   extractTextFromPdf,
+  getLegalLabels,
   getSupabaseClient,
   isSupabaseConfigured,
+  LegalModal,
   PUBLIC_DEMO_COMPANY,
   PUBLIC_DEMO_JOBS,
   SUPABASE_ANON_KEY,
@@ -20,11 +22,14 @@ import {
   useI18n,
   type Company,
   type Job,
+  type LegalDocType,
 } from '@smarthr/shared';
 
 export const ApplyPage: React.FC = () => {
   const { companySlug, jobId } = useParams<{ companySlug: string; jobId?: string }>();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const legal = getLegalLabels(lang);
+  const [legalDoc, setLegalDoc] = useState<LegalDocType | null>(null);
 
   const [company, setCompany] = useState<Company | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -196,11 +201,16 @@ export const ApplyPage: React.FC = () => {
         formData.append('cv_file', cvFile, cvFile.name);
       }
 
+      const { data: sessData } = supabase
+        ? await supabase.auth.getSession()
+        : { data: { session: null } };
+      const authToken = sessData.session?.access_token || SUPABASE_ANON_KEY;
+
       const res = await fetch(`${SUPABASE_URL}/functions/v1/submit-application`, {
         method: 'POST',
         headers: {
           apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          Authorization: `Bearer ${authToken}`,
         },
         body: formData,
       });
@@ -522,6 +532,28 @@ export const ApplyPage: React.FC = () => {
           </div>
         )}
 
+        <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+          {legal.applyConsentNotice}{' '}
+          <button
+            type="button"
+            onClick={() => setLegalDoc('privacy')}
+            className="underline font-semibold cursor-pointer"
+            style={{ color: 'var(--brand-primary)' }}
+          >
+            {legal.switchToPrivacy}
+          </button>{' '}
+          {legal.andWord}{' '}
+          <button
+            type="button"
+            onClick={() => setLegalDoc('terms')}
+            className="underline font-semibold cursor-pointer"
+            style={{ color: 'var(--brand-primary)' }}
+          >
+            {legal.switchToTerms}
+          </button>
+          .
+        </p>
+
         <button
           type="submit"
           disabled={submitting}
@@ -531,6 +563,12 @@ export const ApplyPage: React.FC = () => {
           <span>{submitting ? t.web.submitting : t.web.submitApplication}</span>
         </button>
       </form>
+
+      <LegalModal
+        docType={legalDoc}
+        onClose={() => setLegalDoc(null)}
+        onSwitchDoc={(next) => setLegalDoc(next)}
+      />
     </main>
   );
 };

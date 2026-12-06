@@ -178,6 +178,7 @@ export const ScreeningPage: React.FC<ScreeningPageProps> = ({
   const [cvFilename, setCvFilename] = useState('');
   const [cvText, setCvText] = useState('');
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [addingCandidate, setAddingCandidate] = useState(false);
 
   const previewApp = useMemo(
     () => applications.find((a) => a.id === previewAppId) || null,
@@ -378,9 +379,13 @@ export const ScreeningPage: React.FC<ScreeningPageProps> = ({
   }
 
   async function copyText(text: string, key: string) {
-    await navigator.clipboard.writeText(text);
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey(''), 2000);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(''), 2000);
+    } catch {
+      // Ignore clipboard permission rejection silently
+    }
   }
 
   async function handleAnalyzeOne(app: Application) {
@@ -492,7 +497,8 @@ export const ScreeningPage: React.FC<ScreeningPageProps> = ({
 
   async function handleAddLocalCandidate(e: React.FormEvent) {
     e.preventDefault();
-    if (!candName.trim() || !candEmail.trim() || !cvText.trim()) return;
+    if (addingCandidate || !candName.trim() || !candEmail.trim() || !cvText.trim()) return;
+    setAddingCandidate(true);
     setErrorMsg('');
     try {
       await addLocalApplication({
@@ -509,6 +515,8 @@ export const ScreeningPage: React.FC<ScreeningPageProps> = ({
       setShowUpload(false);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : t.common.errorOccurred);
+    } finally {
+      setAddingCandidate(false);
     }
   }
 
@@ -1036,7 +1044,7 @@ export const ScreeningPage: React.FC<ScreeningPageProps> = ({
 
       {/* Original Compact Bottom-Center Floating Comparison Bar */}
       {compareIds.length >= 1 && (
-        <div className="fixed bottom-5 inset-x-0 z-40 flex justify-center px-4 pointer-events-none">
+        <div className="fixed bottom-5 inset-x-0 lg:ps-64 z-40 flex justify-center px-4 pointer-events-none">
           <div className="pointer-events-auto hr-glass-bar rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-center gap-3 hr-animate-in">
             <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
               {comparedApps.map((a) => a.candidate_name).join(' · ')}
@@ -1592,7 +1600,11 @@ export const ScreeningPage: React.FC<ScreeningPageProps> = ({
                 >
                   {t.common.cancel}
                 </button>
-                <button type="submit" className="hr-btn-primary px-5 py-2 text-xs cursor-pointer">
+                <button
+                  type="submit"
+                  disabled={addingCandidate || pdfBusy}
+                  className="hr-btn-primary px-5 py-2 text-xs cursor-pointer"
+                >
                   {t.desktop.addCandidate}
                 </button>
               </div>

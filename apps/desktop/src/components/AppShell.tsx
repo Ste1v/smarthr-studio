@@ -1,14 +1,16 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
   Award,
   Briefcase,
   ClipboardList,
   FileSearch,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Menu,
   RefreshCw,
   Settings,
+  ShieldCheck,
   Sparkles,
   Star,
   Users,
@@ -16,26 +18,49 @@ import {
 } from 'lucide-react';
 import {
   BrandLogo,
+  getLegalLabels,
+  LegalModal,
   ThemeSwitcher,
   useI18n,
   useTheme,
+  type LegalDocType,
 } from '@smarthr/shared';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { DashboardPage } from '../pages/company/DashboardPage';
-import { JobsPage } from '../pages/company/JobsPage';
-import { ScreeningPage } from '../pages/company/ScreeningPage';
-import { PerformancePage } from '../pages/company/PerformancePage';
-import { EmployeesPage } from '../pages/company/EmployeesPage';
-import { SettingsPage } from '../pages/company/SettingsPage';
-import { SelfEvaluatorPage } from '../pages/individual/SelfEvaluatorPage';
-import { BrowseJobsPage } from '../pages/individual/BrowseJobsPage';
-import { MyApplicationsPage } from '../pages/individual/MyApplicationsPage';
 import { UpdateNotifier } from './UpdateNotifier';
+
+const DashboardPage = lazy(() =>
+  import('../pages/company/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+);
+const JobsPage = lazy(() =>
+  import('../pages/company/JobsPage').then((m) => ({ default: m.JobsPage }))
+);
+const ScreeningPage = lazy(() =>
+  import('../pages/company/ScreeningPage').then((m) => ({ default: m.ScreeningPage }))
+);
+const PerformancePage = lazy(() =>
+  import('../pages/company/PerformancePage').then((m) => ({ default: m.PerformancePage }))
+);
+const EmployeesPage = lazy(() =>
+  import('../pages/company/EmployeesPage').then((m) => ({ default: m.EmployeesPage }))
+);
+const SettingsPage = lazy(() =>
+  import('../pages/company/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
+const SelfEvaluatorPage = lazy(() =>
+  import('../pages/individual/SelfEvaluatorPage').then((m) => ({ default: m.SelfEvaluatorPage }))
+);
+const BrowseJobsPage = lazy(() =>
+  import('../pages/individual/BrowseJobsPage').then((m) => ({ default: m.BrowseJobsPage }))
+);
+const MyApplicationsPage = lazy(() =>
+  import('../pages/individual/MyApplicationsPage').then((m) => ({ default: m.MyApplicationsPage }))
+);
 
 declare global {
   interface Window {
     smartHRDesktop?: {
       platform?: string;
+      arch?: string;
       version?: string;
     };
   }
@@ -43,6 +68,8 @@ declare global {
 
 export const AppShell: React.FC = () => {
   const { t, dir, lang } = useI18n();
+  const legal = getLegalLabels(lang);
+  const [legalDoc, setLegalDoc] = useState<LegalDocType | null>(null);
   const { theme, colorMode } = useTheme();
   const { profile, company, applications, employees, isDemoSession, loadingData, refreshData, signOut } = useWorkspace();
 
@@ -269,6 +296,27 @@ export const AppShell: React.FC = () => {
             <LogOut className="w-4 h-4 shrink-0" />
             <span>{t.common.signOut}</span>
           </button>
+
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-2 pt-1 text-[10px]">
+            <button
+              type="button"
+              onClick={() => setLegalDoc('privacy')}
+              className="hover:underline inline-flex items-center gap-1 cursor-pointer"
+              style={{ color: 'var(--sidebar-text-muted)' }}
+            >
+              <ShieldCheck className="w-3 h-3 shrink-0" />
+              <span>{legal.switchToPrivacy}</span>
+            </button>
+            <span style={{ color: 'var(--sidebar-text-muted)' }}>·</span>
+            <button
+              type="button"
+              onClick={() => setLegalDoc('terms')}
+              className="hover:underline cursor-pointer"
+              style={{ color: 'var(--sidebar-text-muted)' }}
+            >
+              {legal.switchToTerms}
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -301,6 +349,7 @@ export const AppShell: React.FC = () => {
                 type="button"
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
                 aria-label="Menu"
+                aria-expanded={mobileMenuOpen}
                 className="lg:hidden hr-btn-secondary p-2 cursor-pointer"
               >
                 {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
@@ -350,52 +399,66 @@ export const AppShell: React.FC = () => {
 
         {/* Page Content */}
         <main className="flex-1 p-6 sm:p-8 max-w-7xl w-full mx-auto">
-          <div key={activeTab} className="hr-tab-panel">
-            {isCompany ? (
-              <>
-                {activeTab === 'dashboard' && <DashboardPage onNavigate={setActiveTab} />}
-                {activeTab === 'jobs' && (
-                  <JobsPage
-                    onViewApplicants={(jobId) => {
-                      setScreeningJobFilter(jobId);
-                      setActiveTab('screening');
-                    }}
-                  />
-                )}
-                {activeTab === 'screening' && (
-                  <ScreeningPage initialJobFilter={screeningJobFilter} initialStatusFilter="ALL" />
-                )}
-                {activeTab === 'favorites' && (
-                  <ScreeningPage
-                    initialJobFilter="ALL"
-                    initialStatusFilter="shortlisted"
-                    favoritesMode
-                  />
-                )}
-                {activeTab === 'employees' && (
-                  <EmployeesPage
-                    onInspectEmployee={(empId) => {
-                      setPerformanceTargetEmpId(empId);
-                      setActiveTab('performance');
-                    }}
-                  />
-                )}
-                {activeTab === 'performance' && (
-                  <PerformancePage initialEmployeeId={performanceTargetEmpId} />
-                )}
-                {activeTab === 'settings' && <SettingsPage />}
-              </>
-            ) : (
-              <>
-                {activeTab === 'self-eval' && <SelfEvaluatorPage />}
-                {activeTab === 'browse-jobs' && <BrowseJobsPage />}
-                {activeTab === 'my-applications' && <MyApplicationsPage />}
-                {activeTab === 'settings' && <SettingsPage />}
-              </>
-            )}
-          </div>
+          <Suspense
+            fallback={
+              <div className="py-20 flex items-center justify-center">
+                <Loader2 className="w-6 h-6 animate-spin" style={{ color: 'var(--brand-primary)' }} />
+              </div>
+            }
+          >
+            <div key={activeTab} className="hr-tab-panel">
+              {isCompany ? (
+                <>
+                  {activeTab === 'dashboard' && <DashboardPage onNavigate={setActiveTab} />}
+                  {activeTab === 'jobs' && (
+                    <JobsPage
+                      onViewApplicants={(jobId) => {
+                        setScreeningJobFilter(jobId);
+                        setActiveTab('screening');
+                      }}
+                    />
+                  )}
+                  {activeTab === 'screening' && (
+                    <ScreeningPage initialJobFilter={screeningJobFilter} initialStatusFilter="ALL" />
+                  )}
+                  {activeTab === 'favorites' && (
+                    <ScreeningPage
+                      initialJobFilter="ALL"
+                      initialStatusFilter="shortlisted"
+                      favoritesMode
+                    />
+                  )}
+                  {activeTab === 'employees' && (
+                    <EmployeesPage
+                      onInspectEmployee={(empId) => {
+                        setPerformanceTargetEmpId(empId);
+                        setActiveTab('performance');
+                      }}
+                    />
+                  )}
+                  {activeTab === 'performance' && (
+                    <PerformancePage initialEmployeeId={performanceTargetEmpId} />
+                  )}
+                  {activeTab === 'settings' && <SettingsPage />}
+                </>
+              ) : (
+                <>
+                  {activeTab === 'self-eval' && <SelfEvaluatorPage />}
+                  {activeTab === 'browse-jobs' && <BrowseJobsPage />}
+                  {activeTab === 'my-applications' && <MyApplicationsPage />}
+                  {activeTab === 'settings' && <SettingsPage />}
+                </>
+              )}
+            </div>
+          </Suspense>
         </main>
       </div>
+
+      <LegalModal
+        docType={legalDoc}
+        onClose={() => setLegalDoc(null)}
+        onSwitchDoc={(next) => setLegalDoc(next)}
+      />
     </div>
   );
 };

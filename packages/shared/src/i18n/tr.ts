@@ -60,7 +60,7 @@ export const tr: TranslationDict = {
     osNoticeWin:
       'Windows SmartScreen: İlk açılışta "Ek bilgi" → "Yine de çalıştır" seçeneğine tıklayın.',
     osNoticeMac:
-      'macOS Gatekeeper: Uygulamaya sağ tıklayın → "Aç" veya Sistem Ayarları → Gizlilik ve Güvenlik bölümünden izin verin.',
+      'macOS Gatekeeper: Uyarıda "Bitti" (Done) tıklayın → Sistem Ayarları → Gizlilik ve Güvenlik → "Yine de Aç" (Open Anyway) seçin.',
     featuresTitle: 'İK Ekipleri ve İş Arayanlar İçin Her Şey',
     feature1Title: 'Yapay Zeka CV Tarama ve Sıralama',
     feature1Desc: 'Gelen PDF özgeçmişleri iş tanımına göre (0–100%) puanlayın, güçlü ve zayıf yönleri görün.',

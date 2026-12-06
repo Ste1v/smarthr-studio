@@ -353,9 +353,15 @@ begin
   select * into v_emp
   from public.employees
   where application_id = v_app.id
+     or (company_id = v_company_id and lower(email) = lower(v_app.candidate_email))
   limit 1;
 
   if found then
+    update public.employees
+    set application_id = coalesce(application_id, v_app.id),
+        status = 'active'
+    where id = v_emp.id
+    returning * into v_emp;
     return v_emp;
   end if;
 
@@ -394,10 +400,10 @@ revoke all on function public.protect_profile_immutable_columns() from public, a
 revoke all on function public.get_my_company_id() from public, anon;
 grant execute on function public.get_my_company_id() to authenticated;
 
-revoke all on function public.complete_onboarding(text, text, text, text) from public;
+revoke execute on function public.complete_onboarding(text, text, text, text) from public, anon;
 grant execute on function public.complete_onboarding(text, text, text, text) to authenticated;
 
-revoke all on function public.hire_application(uuid) from public;
+revoke execute on function public.hire_application(uuid) from public, anon;
 grant execute on function public.hire_application(uuid) to authenticated;
 
 -- ============================================================================
@@ -449,7 +455,7 @@ create policy "Users can update own profile"
 drop policy if exists "Public can view active jobs" on public.jobs;
 create policy "Public can view active jobs"
   on public.jobs for select
-  using (is_active = true or company_id = public.get_my_company_id());
+  using (is_active = true);
 
 drop policy if exists "Company members can manage own jobs" on public.jobs;
 create policy "Company members can manage own jobs"
@@ -491,6 +497,9 @@ create policy "Company members can update own applications"
   using (company_id = public.get_my_company_id())
   with check (
     company_id = public.get_my_company_id()
+    and char_length(cv_text) <= 50000
+    and char_length(coalesce(cover_note, '')) <= 5000
+    and char_length(coalesce(recruiter_notes, '')) <= 10000
     and (
       job_id is null
       or exists (
@@ -580,6 +589,15 @@ create policy "Company members can read own CVs"
     and (storage.foldername(name))[1] = public.get_my_company_id()::text
   );
 
+drop policy if exists "Company members can delete own CVs" on storage.objects;
+create policy "Company members can delete own CVs"
+  on storage.objects for delete
+  to authenticated
+  using (
+    bucket_id = 'cvs'
+    and (storage.foldername(name))[1] = public.get_my_company_id()::text
+  );
+
 
 -- ============================================================================
 -- Synced Extensions: Rubric, Recruiter Notes, Interview Questions, Departments
@@ -608,6 +626,13 @@ CREATE TABLE IF NOT EXISTS public.company_departments (
 
 ALTER TABLE public.company_departments ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.company_departments TO authenticated;
+
+DROP POLICY IF EXISTS "Company members can manage own departments" ON public.company_departments;
+CREATE POLICY "Company members can manage own departments"
+  ON public.company_departments FOR ALL
+  TO authenticated
+  USING (company_id = public.get_my_company_id())
+  WITH CHECK (company_id = public.get_my_company_id() AND char_length(name) <= 120);
 
 CREATE OR REPLACE FUNCTION public.get_my_applications()
 RETURNS TABLE (
@@ -644,9 +669,12 @@ AS $$
   LEFT JOIN public.jobs j ON j.id = a.job_id
   LEFT JOIN public.companies c ON c.id = a.company_id
   WHERE a.user_id = auth.uid()
-     OR (
-       coalesce(nullif(auth.jwt() ->> 'email', ''), '') <> ''
-       AND lower(a.candidate_email) = lower(auth.jwt() ->> 'email')
+     OR EXISTS (
+       SELECT 1
+       FROM auth.users u
+       WHERE u.id = auth.uid()
+         AND u.email_confirmed_at IS NOT NULL
+         AND lower(u.email) = lower(a.candidate_email)
      )
   ORDER BY a.created_at DESC
   LIMIT 100;
@@ -695,3 +723,136 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.rename_company_department(text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rename_company_department(text, text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.delete_company_department(p_name text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_company_id uuid;
+  v_target text := trim(coalesce(p_name, ''));
+BEGIN
+  IF v_target = '' THEN
+    RETURN;
+  END IF;
+
+  SELECT company_id INTO v_company_id
+  FROM public.profiles
+  WHERE id = auth.uid() AND role = 'company';
+
+  IF v_company_id IS NULL THEN
+    RAISE EXCEPTION 'Unauthorized: company role required';
+  END IF;
+
+  DELETE FROM public.company_departments
+  WHERE company_id = v_company_id AND name = v_target;
+
+  UPDATE public.employees
+  SET department = 'General'
+  WHERE company_id = v_company_id AND department = v_target;
+
+  UPDATE public.jobs
+  SET department = 'General'
+  WHERE company_id = v_company_id AND department = v_target;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.delete_company_department(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.delete_company_department(text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.consume_ai_rate_limit(p_user_id uuid, p_action text)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_count integer;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('ai:' || p_user_id::text));
+
+  DELETE FROM public.ai_usage_logs
+  WHERE created_at < now() - interval '7 days';
+
+  SELECT count(*) INTO v_count
+  FROM public.ai_usage_logs
+  WHERE user_id = p_user_id
+    AND created_at >= now() - interval '10 minutes';
+
+  IF v_count >= 40 THEN
+    RETURN false;
+  END IF;
+
+  INSERT INTO public.ai_usage_logs (user_id, action)
+  VALUES (p_user_id, p_action);
+
+  RETURN true;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.consume_ai_rate_limit(uuid, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.consume_ai_rate_limit(uuid, text) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.consume_application_rate_limit(
+  p_ip_hash text,
+  p_email text,
+  p_company_id uuid,
+  p_job_id uuid DEFAULT NULL
+)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_ip_count integer;
+  v_email_count integer;
+  v_company_count integer;
+  v_dup_count integer;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('app:' || p_company_id::text));
+
+  DELETE FROM public.application_rate_limits
+  WHERE created_at < now() - interval '7 days';
+
+  SELECT count(*) INTO v_ip_count
+  FROM public.application_rate_limits
+  WHERE ip_hash = p_ip_hash
+    AND created_at >= now() - interval '15 minutes';
+
+  SELECT count(*) INTO v_email_count
+  FROM public.application_rate_limits
+  WHERE candidate_email = p_email
+    AND created_at >= now() - interval '1 hour';
+
+  SELECT count(*) INTO v_company_count
+  FROM public.application_rate_limits
+  WHERE company_id = p_company_id
+    AND created_at >= now() - interval '1 hour';
+
+  IF v_ip_count >= 5 OR v_email_count >= 3 OR v_company_count >= 40 THEN
+    RETURN 'rate_limit';
+  END IF;
+
+  SELECT count(*) INTO v_dup_count
+  FROM public.application_rate_limits
+  WHERE candidate_email = p_email
+    AND company_id = p_company_id
+    AND ((p_job_id IS NULL AND job_id IS NULL) OR job_id = p_job_id)
+    AND created_at >= now() - interval '24 hours';
+
+  IF v_dup_count >= 1 THEN
+    RETURN 'duplicate';
+  END IF;
+
+  INSERT INTO public.application_rate_limits (ip_hash, candidate_email, company_id, job_id)
+  VALUES (p_ip_hash, p_email, p_company_id, p_job_id);
+
+  RETURN 'ok';
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.consume_application_rate_limit(text, text, uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.consume_application_rate_limit(text, text, uuid, uuid) TO service_role;

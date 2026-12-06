@@ -1,20 +1,30 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
-const ALLOWED_ORIGINS = new Set([
+const DEFAULT_ALLOWED_ORIGINS = [
   'https://smarthrstudio.netlify.app',
+  'app://smarthr',
   'http://localhost:5173',
   'http://localhost:5174',
   'http://127.0.0.1:5173',
   'http://127.0.0.1:5174',
-]);
+];
+
+function buildAllowedOrigins(): Set<string> {
+  const extra = (Deno.env.get('ALLOWED_ORIGINS') || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return new Set([...DEFAULT_ALLOWED_ORIGINS, ...extra]);
+}
 
 function getCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get('origin') || '';
-  const isAllowed =
-    ALLOWED_ORIGINS.has(origin) || origin === 'null' || origin.startsWith('file://');
+  const allowed = buildAllowedOrigins();
   return {
-    'Access-Control-Allow-Origin': isAllowed ? origin : 'https://smarthrstudio.netlify.app',
+    'Access-Control-Allow-Origin': allowed.has(origin)
+      ? origin
+      : 'https://smarthrstudio.netlify.app',
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Vary': 'Origin',
@@ -34,7 +44,11 @@ const GEMINI_MODELS = [
   'gemini-2.0-flash',
 ];
 
+const DISCOVERED_MODELS_TTL_MS = 10 * 60 * 1000;
+const TOTAL_GEMINI_BUDGET_MS = 24_000;
+
 let cachedDiscoveredModels: string[] | null = null;
+let cachedDiscoveredAt = 0;
 
 function jsonResponse(req: Request, body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -85,7 +99,8 @@ async function tryGenerateWithModel(
   model: string,
   prompt: string,
   expectJson: boolean,
-  apiKey: string
+  apiKey: string,
+  timeoutMs: number
 ): Promise<{ text?: string; error?: string; retryable: boolean }> {
   const cleanModel = model.replace(/^models\//, '');
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${cleanModel}:generateContent`;
@@ -104,7 +119,7 @@ async function tryGenerateWithModel(
           ...(expectJson ? { responseMimeType: 'application/json' } : {}),
         },
       }),
-      signal: AbortSignal.timeout(9500),
+      signal: AbortSignal.timeout(Math.max(2000, timeoutMs)),
     });
 
     if (!res.ok) {
@@ -131,14 +146,18 @@ async function tryGenerateWithModel(
   }
 }
 
-async function discoverActiveGeminiModels(apiKey: string): Promise<string[]> {
-  if (cachedDiscoveredModels && cachedDiscoveredModels.length > 0) {
+async function discoverActiveGeminiModels(apiKey: string, timeoutMs: number): Promise<string[]> {
+  if (
+    cachedDiscoveredModels &&
+    cachedDiscoveredModels.length > 0 &&
+    Date.now() - cachedDiscoveredAt < DISCOVERED_MODELS_TTL_MS
+  ) {
     return cachedDiscoveredModels;
   }
   try {
     const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
       headers: { 'x-goog-api-key': apiKey },
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(Math.min(4000, Math.max(1500, timeoutMs))),
     });
     if (!res.ok) return [];
     const data = (await res.json()) as {
@@ -159,6 +178,7 @@ async function discoverActiveGeminiModels(apiKey: string): Promise<string[]> {
         (/lite/i.test(n) ? 0 : /flash/i.test(n) ? 1 : 2) + (/-(exp|preview)/i.test(n) ? 0.5 : 0);
       return score(a) - score(b);
     });
+    cachedDiscoveredAt = Date.now();
     return cachedDiscoveredModels;
   } catch {
     return [];
@@ -166,25 +186,45 @@ async function discoverActiveGeminiModels(apiKey: string): Promise<string[]> {
 }
 
 async function callGemini(prompt: string, expectJson: boolean, apiKey: string): Promise<string> {
+  const startedAt = Date.now();
   const errors: string[] = [];
   const tried = new Set<string>();
 
   for (const model of GEMINI_MODELS) {
+    const remaining = TOTAL_GEMINI_BUDGET_MS - (Date.now() - startedAt);
+    if (remaining <= 1500) break;
     tried.add(model);
-    const attempt = await tryGenerateWithModel(model, prompt, expectJson, apiKey);
+    const attempt = await tryGenerateWithModel(
+      model,
+      prompt,
+      expectJson,
+      apiKey,
+      Math.min(8500, remaining)
+    );
     if (attempt.text) return attempt.text;
     if (attempt.error) errors.push(attempt.error);
     if (!attempt.retryable) break;
   }
 
-  const discovered = await discoverActiveGeminiModels(apiKey);
-  for (const model of discovered) {
-    if (tried.has(model)) continue;
-    tried.add(model);
-    const attempt = await tryGenerateWithModel(model, prompt, expectJson, apiKey);
-    if (attempt.text) return attempt.text;
-    if (attempt.error) errors.push(attempt.error);
-    if (errors.length >= 5) break;
+  const remainingForDiscovery = TOTAL_GEMINI_BUDGET_MS - (Date.now() - startedAt);
+  if (remainingForDiscovery > 2500) {
+    const discovered = await discoverActiveGeminiModels(apiKey, remainingForDiscovery);
+    for (const model of discovered) {
+      if (tried.has(model)) continue;
+      const remaining = TOTAL_GEMINI_BUDGET_MS - (Date.now() - startedAt);
+      if (remaining <= 1500) break;
+      tried.add(model);
+      const attempt = await tryGenerateWithModel(
+        model,
+        prompt,
+        expectJson,
+        apiKey,
+        Math.min(8000, remaining)
+      );
+      if (attempt.text) return attempt.text;
+      if (attempt.error) errors.push(attempt.error);
+      if (errors.length >= 4) break;
+    }
   }
 
   console.error('Gemini fallback exhausted:', errors.join(' | '));
@@ -265,26 +305,27 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // Per-user server-side rate limit (fail-closed): max 40 AI requests per 10 minutes
-    const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-    const { count, error: countErr } = await supabaseAdmin
-      .from('ai_usage_logs')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', user.id)
-      .gte('created_at', tenMinutesAgo);
+    // Atomic per-user server-side rate limit (fail-closed): max 40 AI requests per 10 minutes
+    const { data: allowedQuota, error: quotaErr } = await supabaseAdmin.rpc(
+      'consume_ai_rate_limit',
+      {
+        p_user_id: user.id,
+        p_action: action,
+      }
+    );
 
-    if (countErr) {
+    if (quotaErr) {
+      console.error('consume_ai_rate_limit error:', quotaErr);
       return jsonResponse(req, { error: 'Rate limit service temporarily unavailable' }, 503);
     }
 
-    if ((count ?? 0) >= 40) {
-      return jsonResponse(req, { error: 'AI rate limit exceeded. Please try again in a few minutes.' }, 429);
+    if (allowedQuota !== true) {
+      return jsonResponse(
+        req,
+        { error: 'AI rate limit exceeded. Please try again in a few minutes.' },
+        429
+      );
     }
-
-    await supabaseAdmin.from('ai_usage_logs').insert({
-      user_id: user.id,
-      action,
-    });
 
     if (action === 'analyze_cv') {
       const cvText = sanitizePromptField(payload.cvText, 9000);

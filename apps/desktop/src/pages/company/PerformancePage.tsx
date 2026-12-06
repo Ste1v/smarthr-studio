@@ -323,9 +323,13 @@ export const PerformancePage: React.FC<PerformancePageProps> = ({ initialEmploye
 
   async function handleCopyAdvice() {
     if (!aiAdvice) return;
-    await navigator.clipboard.writeText(aiAdvice);
-    setCopiedAdvice(true);
-    setTimeout(() => setCopiedAdvice(false), 2000);
+    try {
+      await navigator.clipboard.writeText(aiAdvice);
+      setCopiedAdvice(true);
+      setTimeout(() => setCopiedAdvice(false), 2000);
+    } catch {
+      // Ignore clipboard rejection
+    }
   }
 
   const criteria = [

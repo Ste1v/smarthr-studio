@@ -192,9 +192,13 @@ export const SelfEvaluatorPage: React.FC = () => {
 
   async function handleCopyTips() {
     if (!activeResult?.tips?.length) return;
-    await navigator.clipboard.writeText(activeResult.tips.map((tip) => `• ${tip}`).join('\n'));
-    setCopiedTips(true);
-    setTimeout(() => setCopiedTips(false), 2000);
+    try {
+      await navigator.clipboard.writeText(activeResult.tips.map((tip) => `• ${tip}`).join('\n'));
+      setCopiedTips(true);
+      setTimeout(() => setCopiedTips(false), 2000);
+    } catch {
+      // Ignore clipboard rejection
+    }
   }
 
   async function handleRewriteCv() {
@@ -217,9 +221,13 @@ export const SelfEvaluatorPage: React.FC = () => {
   }
 
   async function copyRewriteText(text: string, key: string) {
-    await navigator.clipboard.writeText(text);
-    setCopiedRewriteKey(key);
-    setTimeout(() => setCopiedRewriteKey(''), 2000);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedRewriteKey(key);
+      setTimeout(() => setCopiedRewriteKey(''), 2000);
+    } catch {
+      // Ignore clipboard rejection
+    }
   }
 
   async function handleDelete(id: string) {

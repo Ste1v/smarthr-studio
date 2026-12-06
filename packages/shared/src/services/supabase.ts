@@ -52,7 +52,11 @@ export async function uploadCvToStorage(
 
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   const ensuredPdf = safeName.toLowerCase().endsWith('.pdf') ? safeName : `${safeName}.pdf`;
-  const filePath = `${companyId}/${Date.now()}-${ensuredPdf}`;
+  const uniquePrefix =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const filePath = `${companyId}/${uniquePrefix}-${ensuredPdf}`;
 
   const { error } = await supabase.storage.from('cvs').upload(filePath, file, {
     cacheControl: '3600',

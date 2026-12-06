@@ -15,8 +15,10 @@ import {
 } from 'lucide-react';
 import {
   extractTextFromPdf,
+  getLegalLabels,
   getSupabaseClient,
   isSupabaseConfigured,
+  LegalModal,
   PUBLIC_DEMO_COMPANY,
   PUBLIC_DEMO_JOBS,
   SUPABASE_ANON_KEY,
@@ -25,13 +27,16 @@ import {
   WEB_APP_URL,
   type Company,
   type Job,
+  type LegalDocType,
 } from '@smarthr/shared';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { appendDemoMyApplication, getDemoMyApplications } from './MyApplicationsPage';
 
 export const BrowseJobsPage: React.FC = () => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const legal = getLegalLabels(lang);
   const { profile, isDemoSession } = useWorkspace();
+  const [legalDoc, setLegalDoc] = useState<LegalDocType | null>(null);
 
   const [jobs, setJobs] = useState<Job[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -85,10 +90,7 @@ export const BrowseJobsPage: React.FC = () => {
           .select('id, name, slug, industry, website, created_at')
           .order('created_at', { ascending: false }),
         profile?.email
-          ? supabase
-              .from('applications')
-              .select('job_id')
-              .ilike('candidate_email', profile.email)
+          ? supabase.rpc('get_my_applications')
           : Promise.resolve({ data: [], error: null }),
       ]);
 
@@ -111,11 +113,20 @@ export const BrowseJobsPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [isDemoSession, t.common.errorOccurred]);
+  }, [isDemoSession, profile?.email, t.common.errorOccurred]);
 
   useEffect(() => {
     loadDirectory();
   }, [loadDirectory]);
+
+  useEffect(() => {
+    if (!applyingJob) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) setApplyingJob(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [applyingJob, submitting]);
 
   const jobCountByCompany = useMemo(() => {
     const counts = new Map<string, number>();
@@ -238,7 +249,7 @@ export const BrowseJobsPage: React.FC = () => {
       const { data: sessData } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
       const authToken = sessData.session?.access_token || SUPABASE_ANON_KEY;
 
-      const elapsedMs = Math.max(2500, Date.now() - modalOpenedAt);
+      const elapsedMs = Math.max(0, Date.now() - modalOpenedAt);
       const formData = new FormData();
       formData.append('company_id', applyingJob.company_id);
       formData.append('job_id', applyingJob.id);
@@ -608,8 +619,13 @@ export const BrowseJobsPage: React.FC = () => {
       {/* In-App Quick Apply Modal */}
       {applyingJob && (
         <div
+          role="dialog"
+          aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
           style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)' }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !submitting) setApplyingJob(null);
+          }}
         >
           <div className="hr-card w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-start justify-between gap-3">
@@ -760,6 +776,28 @@ export const BrowseJobsPage: React.FC = () => {
                   </div>
                 )}
 
+                <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                  {legal.applyConsentNotice}{' '}
+                  <button
+                    type="button"
+                    onClick={() => setLegalDoc('privacy')}
+                    className="underline font-semibold cursor-pointer"
+                    style={{ color: 'var(--brand-primary)' }}
+                  >
+                    {legal.switchToPrivacy}
+                  </button>{' '}
+                  {legal.andWord}{' '}
+                  <button
+                    type="button"
+                    onClick={() => setLegalDoc('terms')}
+                    className="underline font-semibold cursor-pointer"
+                    style={{ color: 'var(--brand-primary)' }}
+                  >
+                    {legal.switchToTerms}
+                  </button>
+                  .
+                </p>
+
                 <div className="flex items-center justify-end gap-2 pt-2">
                   <button
                     type="button"
@@ -786,6 +824,12 @@ export const BrowseJobsPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <LegalModal
+        docType={legalDoc}
+        onClose={() => setLegalDoc(null)}
+        onSwitchDoc={(next) => setLegalDoc(next)}
+      />
     </div>
   );
 };

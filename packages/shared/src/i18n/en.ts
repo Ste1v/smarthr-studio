@@ -58,7 +58,7 @@ export const en = {
     osNoticeWin:
       'Windows SmartScreen: Click "More info" → "Run anyway" on first launch.',
     osNoticeMac:
-      'macOS Gatekeeper: Right-click the app → "Open", or allow in System Settings → Privacy & Security.',
+      'macOS Gatekeeper: Click "Done" on the prompt → open System Settings → Privacy & Security → click "Open Anyway".',
     featuresTitle: 'Everything HR Teams & Job Seekers Need',
     feature1Title: 'AI CV Screening & Ranking',
     feature1Desc: 'Score incoming PDF resumes (0–100%) against job requirements with strengths, weaknesses, and instant candidate ranking.',

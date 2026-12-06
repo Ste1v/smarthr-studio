@@ -1,20 +1,30 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
-const ALLOWED_ORIGINS = new Set([
+const DEFAULT_ALLOWED_ORIGINS = [
   'https://smarthrstudio.netlify.app',
+  'app://smarthr',
   'http://localhost:5173',
   'http://localhost:5174',
   'http://127.0.0.1:5173',
   'http://127.0.0.1:5174',
-]);
+];
+
+function buildAllowedOrigins(): Set<string> {
+  const extra = (Deno.env.get('ALLOWED_ORIGINS') || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return new Set([...DEFAULT_ALLOWED_ORIGINS, ...extra]);
+}
 
 function getCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get('origin') || '';
-  const isAllowed =
-    ALLOWED_ORIGINS.has(origin) || origin === 'null' || origin.startsWith('file://');
+  const allowed = buildAllowedOrigins();
   return {
-    'Access-Control-Allow-Origin': isAllowed ? origin : 'https://smarthrstudio.netlify.app',
+    'Access-Control-Allow-Origin': allowed.has(origin)
+      ? origin
+      : 'https://smarthrstudio.netlify.app',
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Vary': 'Origin',
@@ -55,12 +65,16 @@ async function sha256Hex(value: string): Promise<string> {
 }
 
 function getClientIp(req: Request): string {
+  // Supabase Edge Runtime runs behind Cloudflare; x-real-ip / rightmost proxy hop is safest fallback
+  const realIp = req.headers.get('x-real-ip');
+  if (realIp) return realIp.trim();
   const cf = req.headers.get('cf-connecting-ip');
   if (cf) return cf.trim();
   const xff = req.headers.get('x-forwarded-for');
-  if (xff) return xff.split(',')[0].trim();
-  const realIp = req.headers.get('x-real-ip');
-  if (realIp) return realIp.trim();
+  if (xff) {
+    const hops = xff.split(',').map((h) => h.trim()).filter(Boolean);
+    if (hops.length > 0) return hops[hops.length - 1];
+  }
   return 'unknown';
 }
 
@@ -87,6 +101,7 @@ Deno.serve(async (req: Request) => {
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')?.trim() ?? '';
     if (!supabaseUrl || !serviceRoleKey) {
       return jsonResponse(req, { error: 'Server configuration error' }, 500);
     }
@@ -95,11 +110,11 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    // Optional verified user_id if applicant is signed in
+    // Optional verified user_id if applicant is signed in (skip Auth roundtrip when bearer is anon key)
     let verifiedUserId: string | null = null;
     const authHeader = req.headers.get('Authorization') ?? '';
     const bearerToken = authHeader.replace(/^Bearer\s+/i, '').trim();
-    if (bearerToken) {
+    if (bearerToken && bearerToken !== anonKey) {
       const { data: userData } = await supabaseAdmin.auth.getUser(bearerToken);
       if (userData?.user?.id) {
         verifiedUserId = userData.user.id;
@@ -131,7 +146,7 @@ Deno.serve(async (req: Request) => {
         cvText = String(form.get('cv_text') || '').trim();
         coverNote = String(form.get('cover_note') || '').trim();
         websiteHp = String(form.get('website_hp') || '').trim();
-        submittedAfterMs = Number(form.get('submitted_after_ms') || 0);
+        submittedAfterMs = Number(form.get('submitted_after_ms'));
         turnstileToken = String(form.get('turnstile_token') || '').trim();
         const maybeFile = form.get('cv_file');
         if (maybeFile instanceof File && maybeFile.size > 0) {
@@ -148,20 +163,24 @@ Deno.serve(async (req: Request) => {
         cvText = String(body.cv_text || '').trim();
         coverNote = String(body.cover_note || '').trim();
         websiteHp = String(body.website_hp || '').trim();
-        submittedAfterMs = Number(body.submitted_after_ms || 0);
+        submittedAfterMs = Number(body.submitted_after_ms);
         turnstileToken = String(body.turnstile_token || '').trim();
       }
     } catch {
       return jsonResponse(req, { error: 'Malformed request payload' }, 400);
     }
 
-    // 1. Honeypot & form timing anti-bot checks
+    // 1. Honeypot & form timing anti-bot checks (must be finite and >= 1500ms)
     if (websiteHp.length > 0) {
       return jsonResponse(req, { error: 'Invalid submission detected' }, 400);
     }
 
-    if (Number.isFinite(submittedAfterMs) && submittedAfterMs > 0 && submittedAfterMs < 1500) {
-      return jsonResponse(req, { error: 'Please take a moment before submitting your application.' }, 429);
+    if (!Number.isFinite(submittedAfterMs) || submittedAfterMs < 1500) {
+      return jsonResponse(
+        req,
+        { error: 'Please take a moment before submitting your application.' },
+        429
+      );
     }
 
     // Optional Turnstile verification if TURNSTILE_SECRET_KEY is configured
@@ -178,7 +197,11 @@ Deno.serve(async (req: Request) => {
           response: turnstileToken,
           remoteip: getClientIp(req),
         }),
+        signal: AbortSignal.timeout(5000),
       });
+      if (!verifyRes.ok) {
+        return jsonResponse(req, { error: 'Verification service temporarily unavailable' }, 503);
+      }
       const verifyJson = (await verifyRes.json()) as { success?: boolean };
       if (!verifyJson.success) {
         return jsonResponse(req, { error: 'Bot verification failed' }, 400);
@@ -208,73 +231,19 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(req, { error: 'Invalid email address' }, 400);
     }
 
-    // 3. Server-side rate limiting (fail-closed)
-    const ipHash = await sha256Hex(getClientIp(req));
-    const rateLimitEmail = normalizeEmailForRateLimit(candidateEmail);
-    const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
-    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-
-    const [
-      { count: ipCount, error: ipErr },
-      { count: emailCount, error: emailErr },
-      { count: companyCount, error: companyErr },
-    ] = await Promise.all([
-      supabaseAdmin
-        .from('application_rate_limits')
-        .select('id', { count: 'exact', head: true })
-        .eq('ip_hash', ipHash)
-        .gte('created_at', fifteenMinAgo),
-      supabaseAdmin
-        .from('application_rate_limits')
-        .select('id', { count: 'exact', head: true })
-        .eq('candidate_email', rateLimitEmail)
-        .gte('created_at', oneHourAgo),
-      supabaseAdmin
-        .from('application_rate_limits')
-        .select('id', { count: 'exact', head: true })
-        .eq('company_id', companyId)
-        .gte('created_at', oneHourAgo),
-    ]);
-
-    if (ipErr || emailErr || companyErr) {
-      return jsonResponse(req, { error: 'Submission service temporarily unavailable' }, 503);
+    // Validate PDF size & header BEFORE burning rate-limit quota
+    let pdfBytes: Uint8Array | null = null;
+    if (cvFile) {
+      if (cvFile.size > MAX_PDF_BYTES) {
+        return jsonResponse(req, { error: 'PDF file exceeds the 10 MB size limit' }, 400);
+      }
+      pdfBytes = new Uint8Array(await cvFile.arrayBuffer());
+      if (!hasPdfMagicHeader(pdfBytes)) {
+        return jsonResponse(req, { error: 'Uploaded file must be a valid PDF document' }, 400);
+      }
     }
 
-    if ((ipCount ?? 0) >= 5 || (emailCount ?? 0) >= 3 || (companyCount ?? 0) >= 40) {
-      return jsonResponse(
-        req,
-        { error: 'RATE_LIMIT_EXCEEDED', message: 'Too many submissions. Please try again later.' },
-        429
-      );
-    }
-
-    let dupQuery = supabaseAdmin
-      .from('application_rate_limits')
-      .select('id', { count: 'exact', head: true })
-      .eq('candidate_email', rateLimitEmail)
-      .eq('company_id', companyId)
-      .gte('created_at', oneDayAgo);
-
-    if (jobId) {
-      dupQuery = dupQuery.eq('job_id', jobId);
-    } else {
-      dupQuery = dupQuery.is('job_id', null);
-    }
-
-    const { count: dupCount, error: dupErr } = await dupQuery;
-    if (dupErr) {
-      return jsonResponse(req, { error: 'Submission service temporarily unavailable' }, 503);
-    }
-    if ((dupCount ?? 0) >= 1) {
-      return jsonResponse(
-        req,
-        { error: 'RATE_LIMIT_EXCEEDED', message: 'You have already submitted an application recently.' },
-        429
-      );
-    }
-
-    // 4. Verify company & active job ownership
+    // 3. Verify company & active job ownership
     const { data: compData, error: compErr } = await supabaseAdmin
       .from('companies')
       .select('id')
@@ -299,23 +268,54 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // 5. Validate & upload PDF to private 'cvs' bucket using service_role
+    // 4. Atomic server-side rate limiting BEFORE storage upload (fail-closed)
+    const ipHash = await sha256Hex(getClientIp(req));
+    const rateLimitEmail = normalizeEmailForRateLimit(candidateEmail);
+
+    const { data: rlVerdict, error: rlErr } = await supabaseAdmin.rpc(
+      'consume_application_rate_limit',
+      {
+        p_ip_hash: ipHash,
+        p_email: rateLimitEmail,
+        p_company_id: companyId,
+        p_job_id: jobId,
+      }
+    );
+
+    if (rlErr) {
+      console.error('consume_application_rate_limit error:', rlErr);
+      return jsonResponse(req, { error: 'Submission service temporarily unavailable' }, 503);
+    }
+
+    if (rlVerdict === 'duplicate') {
+      return jsonResponse(
+        req,
+        {
+          error: 'RATE_LIMIT_EXCEEDED',
+          message: 'You have already submitted an application recently.',
+        },
+        429
+      );
+    }
+
+    if (rlVerdict !== 'ok') {
+      return jsonResponse(
+        req,
+        { error: 'RATE_LIMIT_EXCEEDED', message: 'Too many submissions. Please try again later.' },
+        429
+      );
+    }
+
+    // 5. Upload validated PDF to private 'cvs' bucket using UUID path
     let cvUrl = '';
     let cvFilename = 'cv-text.txt';
 
-    if (cvFile) {
-      if (cvFile.size > MAX_PDF_BYTES) {
-        return jsonResponse(req, { error: 'PDF file exceeds the 10 MB size limit' }, 400);
-      }
-      const bytes = new Uint8Array(await cvFile.arrayBuffer());
-      if (!hasPdfMagicHeader(bytes)) {
-        return jsonResponse(req, { error: 'Uploaded file must be a valid PDF document' }, 400);
-      }
+    if (cvFile && pdfBytes) {
       const safeName = cvFile.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) || 'resume';
       const finalName = safeName.toLowerCase().endsWith('.pdf') ? safeName : `${safeName}.pdf`;
-      const storagePath = `${companyId}/${Date.now()}-${finalName}`;
+      const storagePath = `${companyId}/${crypto.randomUUID()}-${finalName}`;
 
-      const { error: uploadErr } = await supabaseAdmin.storage.from('cvs').upload(storagePath, bytes, {
+      const { error: uploadErr } = await supabaseAdmin.storage.from('cvs').upload(storagePath, pdfBytes, {
         contentType: 'application/pdf',
         cacheControl: '3600',
         upsert: false,
@@ -350,20 +350,12 @@ Deno.serve(async (req: Request) => {
     });
 
     if (insertErr) {
-      // Roll back uploaded PDF so no orphan file remains in storage
       if (cvUrl) {
         await supabaseAdmin.storage.from('cvs').remove([cvUrl]).catch(() => {});
       }
       console.error('submit-application insert failed:', insertErr);
       return jsonResponse(req, { error: 'Could not save your application. Please try again.' }, 500);
     }
-
-    await supabaseAdmin.from('application_rate_limits').insert({
-      ip_hash: ipHash,
-      candidate_email: rateLimitEmail,
-      company_id: companyId,
-      job_id: jobId,
-    });
 
     return jsonResponse(req, { success: true }, 201);
   } catch (err) {

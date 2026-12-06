@@ -121,6 +121,7 @@ interface DemoStore {
   jobs: Job[];
   applications: Application[];
   employees: Employee[];
+  customDepartments?: string[];
   reviews: PerformanceReview[];
   individualEvaluations: IndividualCVEvaluation[];
 }
@@ -170,13 +171,24 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         jobs,
         applications,
         employees,
+        customDepartments,
         reviews,
         individualEvaluations,
         ...patch,
       };
       writeDemoStore(next);
     },
-    [isDemoSession, profile, company, jobs, applications, employees, reviews, individualEvaluations]
+    [
+      isDemoSession,
+      profile,
+      company,
+      jobs,
+      applications,
+      employees,
+      customDepartments,
+      reviews,
+      individualEvaluations,
+    ]
   );
 
   const loadSupabaseData = useCallback(async (prof: Profile) => {
@@ -220,7 +232,12 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         ]);
 
         const firstErr =
-          compRes.error || jobsRes.error || appsRes.error || empRes.error || revRes.error;
+          compRes.error ||
+          jobsRes.error ||
+          appsRes.error ||
+          empRes.error ||
+          revRes.error ||
+          deptRes.error;
         if (firstErr) {
           throw firstErr;
         }
@@ -230,7 +247,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setApplications((appsRes.data as Application[]) || []);
         setEmployees((empRes.data as Employee[]) || []);
         setReviews((revRes.data as PerformanceReview[]) || []);
-        if (!deptRes.error && Array.isArray(deptRes.data)) {
+        if (Array.isArray(deptRes.data)) {
           setCustomDepartments(
             deptRes.data.map((d: { name?: string }) => (d.name || '').trim()).filter(Boolean)
           );
@@ -252,70 +269,75 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, []);
 
   const hydrateFromSession = useCallback(async () => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      const savedDemo = readDemoStore();
-      if (savedDemo) {
-        setIsDemoSession(true);
-        setProfile(savedDemo.profile);
-        setCompany(savedDemo.company);
-        setJobs(savedDemo.jobs);
-        setApplications(savedDemo.applications);
-        setEmployees(savedDemo.employees);
-        setReviews(savedDemo.reviews);
-        setIndividualEvaluations(savedDemo.individualEvaluations);
+    try {
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        const savedDemo = readDemoStore();
+        if (savedDemo) {
+          setIsDemoSession(true);
+          setProfile(savedDemo.profile);
+          setCompany(savedDemo.company);
+          setJobs(savedDemo.jobs);
+          setApplications(savedDemo.applications);
+          setEmployees(savedDemo.employees);
+          setCustomDepartments(savedDemo.customDepartments || []);
+          setReviews(savedDemo.reviews);
+          setIndividualEvaluations(savedDemo.individualEvaluations);
+        }
+        return;
       }
+
+      const { data } = await supabase.auth.getSession();
+      const user = data.session?.user;
+      if (!user) {
+        const savedDemo = readDemoStore();
+        if (savedDemo) {
+          setIsDemoSession(true);
+          setProfile(savedDemo.profile);
+          setCompany(savedDemo.company);
+          setJobs(savedDemo.jobs);
+          setApplications(savedDemo.applications);
+          setEmployees(savedDemo.employees);
+          setCustomDepartments(savedDemo.customDepartments || []);
+          setReviews(savedDemo.reviews);
+          setIndividualEvaluations(savedDemo.individualEvaluations);
+        } else {
+          setProfile(null);
+          setCompany(null);
+        }
+        return;
+      }
+
+      let { data: profData, error: profErr } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (!profErr && !profData) {
+        const meta = (user.user_metadata || {}) as Record<string, string | undefined>;
+        const rpcRes = await supabase.rpc('complete_onboarding', {
+          p_full_name: meta.full_name || '',
+          p_role: meta.role === 'company' ? 'company' : 'individual',
+          p_company_name: meta.company_name || '',
+          p_industry: meta.industry || '',
+        });
+        if (!rpcRes.error && rpcRes.data) {
+          profData = rpcRes.data;
+        }
+      }
+
+      if (profData) {
+        setIsDemoSession(false);
+        const prof = profData as Profile;
+        setProfile(prof);
+        await loadSupabaseData(prof);
+      }
+    } catch (err) {
+      console.error('Session hydration failed:', err);
+    } finally {
       setLoadingAuth(false);
-      return;
     }
-
-    const { data } = await supabase.auth.getSession();
-    const user = data.session?.user;
-    if (!user) {
-      const savedDemo = readDemoStore();
-      if (savedDemo) {
-        setIsDemoSession(true);
-        setProfile(savedDemo.profile);
-        setCompany(savedDemo.company);
-        setJobs(savedDemo.jobs);
-        setApplications(savedDemo.applications);
-        setEmployees(savedDemo.employees);
-        setReviews(savedDemo.reviews);
-        setIndividualEvaluations(savedDemo.individualEvaluations);
-      } else {
-        setProfile(null);
-        setCompany(null);
-      }
-      setLoadingAuth(false);
-      return;
-    }
-
-    let { data: profData, error: profErr } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .maybeSingle();
-
-    if (!profErr && !profData) {
-      const meta = (user.user_metadata || {}) as Record<string, string | undefined>;
-      const rpcRes = await supabase.rpc('complete_onboarding', {
-        p_full_name: meta.full_name || '',
-        p_role: meta.role === 'company' ? 'company' : 'individual',
-        p_company_name: meta.company_name || '',
-        p_industry: meta.industry || '',
-      });
-      if (!rpcRes.error && rpcRes.data) {
-        profData = rpcRes.data;
-      }
-    }
-
-    if (profData) {
-      setIsDemoSession(false);
-      const prof = profData as Profile;
-      setProfile(prof);
-      await loadSupabaseData(prof);
-    }
-    setLoadingAuth(false);
   }, [loadSupabaseData]);
 
   useEffect(() => {
@@ -357,44 +379,49 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       throw new Error('Supabase is not configured. Use .env or Try Instant Demo below.');
     }
 
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) throw new Error(error.message || 'Authentication failed.');
-    if (!data.user) throw new Error('Authentication failed.');
+    authInFlightRef.current = true;
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw new Error(error.message || 'Authentication failed.');
+      if (!data.user) throw new Error('Authentication failed.');
 
-    let { data: profData, error: profErr } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', data.user.id)
-      .maybeSingle();
+      let { data: profData, error: profErr } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', data.user.id)
+        .maybeSingle();
 
-    if (profErr) throw new Error(profErr.message || 'Could not load user profile.');
+      if (profErr) throw new Error(profErr.message || 'Could not load user profile.');
 
-    if (!profData) {
-      const meta = (data.user.user_metadata || {}) as Record<string, string | undefined>;
-      const { data: onboarded, error: onboardErr } = await supabase.rpc('complete_onboarding', {
-        p_full_name: meta.full_name || '',
-        p_role: meta.role === 'company' ? 'company' : 'individual',
-        p_company_name: meta.company_name || '',
-        p_industry: meta.industry || '',
-      });
-      if (onboardErr) throw new Error(onboardErr.message || 'Could not complete account setup.');
-      profData = onboarded;
+      if (!profData) {
+        const meta = (data.user.user_metadata || {}) as Record<string, string | undefined>;
+        const { data: onboarded, error: onboardErr } = await supabase.rpc('complete_onboarding', {
+          p_full_name: meta.full_name || '',
+          p_role: meta.role === 'company' ? 'company' : 'individual',
+          p_company_name: meta.company_name || '',
+          p_industry: meta.industry || '',
+        });
+        if (onboardErr) throw new Error(onboardErr.message || 'Could not complete account setup.');
+        profData = onboarded;
+      }
+
+      if (!profData) throw new Error('Profile not found. Please sign up first.');
+
+      const prof = profData as Profile;
+      if (expectedRole && prof.role !== expectedRole) {
+        await supabase.auth.signOut({ scope: 'local' });
+        throw new Error(
+          prof.role === 'company' ? 'WRONG_ROLE_COMPANY' : 'WRONG_ROLE_INDIVIDUAL'
+        );
+      }
+
+      writeDemoStore(null);
+      setIsDemoSession(false);
+      setProfile(prof);
+      await loadSupabaseData(prof);
+    } finally {
+      authInFlightRef.current = false;
     }
-
-    if (!profData) throw new Error('Profile not found. Please sign up first.');
-
-    const prof = profData as Profile;
-    if (expectedRole && prof.role !== expectedRole) {
-      await supabase.auth.signOut({ scope: 'local' });
-      throw new Error(
-        prof.role === 'company' ? 'WRONG_ROLE_COMPANY' : 'WRONG_ROLE_INDIVIDUAL'
-      );
-    }
-
-    writeDemoStore(null);
-    setIsDemoSession(false);
-    setProfile(prof);
-    await loadSupabaseData(prof);
   };
 
   const signUp = async (params: {
@@ -415,54 +442,59 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ''
     );
 
-    const { data, error } = await supabase.auth.signUp({
-      email: params.email,
-      password: params.password,
-      options: {
-        emailRedirectTo: `${redirectBase}/email-confirmed`,
-        data: {
-          full_name: params.fullName.trim(),
-          role: params.role,
-          company_name: params.companyName?.trim() || '',
-          industry: params.industry?.trim() || '',
-          preferred_language: lang,
+    authInFlightRef.current = true;
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: params.email,
+        password: params.password,
+        options: {
+          emailRedirectTo: `${redirectBase}/email-confirmed`,
+          data: {
+            full_name: params.fullName.trim(),
+            role: params.role,
+            company_name: params.companyName?.trim() || '',
+            industry: params.industry?.trim() || '',
+            preferred_language: lang,
+          },
         },
-      },
-    });
-    if (error) throw error;
-    if (!data.user) throw new Error('Could not create user.');
-
-    // If email confirmation is required by the Supabase project, session may be null
-    if (!data.session) {
-      return { needsConfirmation: true };
-    }
-
-    // Trigger on_auth_user_created provisions company & profile; fallback to RPC if needed
-    let { data: profData, error: profErr } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', data.user.id)
-      .maybeSingle();
-
-    if (profErr) throw profErr;
-
-    if (!profData) {
-      const { data: onboarded, error: onboardErr } = await supabase.rpc('complete_onboarding', {
-        p_full_name: params.fullName.trim(),
-        p_role: params.role,
-        p_company_name: params.companyName?.trim() || '',
-        p_industry: params.industry?.trim() || '',
       });
-      if (onboardErr) throw onboardErr;
-      profData = onboarded;
-    }
+      if (error) throw error;
+      if (!data.user) throw new Error('Could not create user.');
 
-    writeDemoStore(null);
-    setIsDemoSession(false);
-    const prof = profData as Profile;
-    setProfile(prof);
-    await loadSupabaseData(prof);
-    return { needsConfirmation: false };
+      // If email confirmation is required by the Supabase project, session may be null
+      if (!data.session) {
+        return { needsConfirmation: true };
+      }
+
+      // Trigger on_auth_user_created provisions company & profile; fallback to RPC if needed
+      let { data: profData, error: profErr } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', data.user.id)
+        .maybeSingle();
+
+      if (profErr) throw profErr;
+
+      if (!profData) {
+        const { data: onboarded, error: onboardErr } = await supabase.rpc('complete_onboarding', {
+          p_full_name: params.fullName.trim(),
+          p_role: params.role,
+          p_company_name: params.companyName?.trim() || '',
+          p_industry: params.industry?.trim() || '',
+        });
+        if (onboardErr) throw onboardErr;
+        profData = onboarded;
+      }
+
+      writeDemoStore(null);
+      setIsDemoSession(false);
+      const prof = profData as Profile;
+      setProfile(prof);
+      await loadSupabaseData(prof);
+      return { needsConfirmation: false };
+    } finally {
+      authInFlightRef.current = false;
+    }
   };
 
   const resetPassword = async (email: string) => {
@@ -923,7 +955,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (error) throw error;
     }
 
-    setCustomDepartments((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+    const nextDepts = customDepartments.includes(clean)
+      ? customDepartments
+      : [...customDepartments, clean];
+    setCustomDepartments(nextDepts);
+    if (isDemoSession) {
+      persistDemo({ customDepartments: nextDepts });
+    }
   };
 
   const renameDepartment = async (oldName: string, rawNewName: string) => {
@@ -940,10 +978,11 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (error) throw error;
     }
 
-    setCustomDepartments((prev) => {
-      const filtered = prev.filter((d) => d !== oldName);
-      return filtered.includes(nextName) ? filtered : [...filtered, nextName];
-    });
+    const filteredDepts = customDepartments.filter((d) => d !== oldName);
+    const nextDepts = filteredDepts.includes(nextName)
+      ? filteredDepts
+      : [...filteredDepts, nextName];
+    setCustomDepartments(nextDepts);
     const nextEmployees = employees.map((e) =>
       e.department === oldName ? { ...e, department: nextName } : e
     );
@@ -954,7 +993,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setJobs(nextJobs);
 
     if (isDemoSession) {
-      persistDemo({ employees: nextEmployees, jobs: nextJobs });
+      persistDemo({ customDepartments: nextDepts, employees: nextEmployees, jobs: nextJobs });
     }
   };
 
@@ -986,7 +1025,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (err) throw err;
     }
 
-    setCustomDepartments((prev) => prev.filter((d) => d !== name));
+    const nextDepts = customDepartments.filter((d) => d !== name);
+    setCustomDepartments(nextDepts);
     const nextEmployees = employees.map((e) =>
       e.department === name ? { ...e, department: fallbackDept } : e
     );
@@ -997,7 +1037,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setJobs(nextJobs);
 
     if (isDemoSession) {
-      persistDemo({ employees: nextEmployees, jobs: nextJobs });
+      persistDemo({ customDepartments: nextDepts, employees: nextEmployees, jobs: nextJobs });
     }
   };
 
@@ -1282,39 +1322,46 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const { error: appErr } = await supabase.from('applications').insert(appRows);
     if (appErr) throw appErr;
 
-    // 3. Batch insert employees and their performance reviews
-    const empRows = seed.employees.map((emp) => ({
-      company_id: company.id,
-      full_name: emp.full_name,
-      email: emp.email,
-      role_title: emp.role_title,
-      department: emp.department,
-      hired_at: emp.hired_at,
-      status: emp.status,
-    }));
+    // 3. Batch insert non-duplicate employees and their performance reviews
+    const existingEmails = new Set(employees.map((e) => e.email.trim().toLowerCase()));
+    const newSeedEmployees = seed.employees.filter(
+      (emp) => !existingEmails.has(emp.email.trim().toLowerCase())
+    );
 
-    const { data: insertedEmps, error: empErr } = await supabase
-      .from('employees')
-      .insert(empRows)
-      .select('*');
-    if (empErr) throw empErr;
+    if (newSeedEmployees.length > 0) {
+      const empRows = newSeedEmployees.map((emp) => ({
+        company_id: company.id,
+        full_name: emp.full_name,
+        email: emp.email,
+        role_title: emp.role_title,
+        department: emp.department,
+        hired_at: emp.hired_at,
+        status: emp.status,
+      }));
 
-    const createdEmps = (insertedEmps as Employee[]) || [];
-    const reviewRows = createdEmps
-      .map((emp, idx) => {
-        const seedEmp = seed.employees[idx];
-        if (!seedEmp) return null;
-        return {
-          company_id: company.id,
-          employee_id: emp.id,
-          ...seedEmp.review,
-        };
-      })
-      .filter((r): r is NonNullable<typeof r> => r !== null);
+      const { data: insertedEmps, error: empErr } = await supabase
+        .from('employees')
+        .insert(empRows)
+        .select('*');
+      if (empErr) throw empErr;
 
-    if (reviewRows.length > 0) {
-      const { error: revErr } = await supabase.from('performance_reviews').insert(reviewRows);
-      if (revErr) throw revErr;
+      const createdEmps = (insertedEmps as Employee[]) || [];
+      const reviewRows = createdEmps
+        .map((emp, idx) => {
+          const seedEmp = newSeedEmployees[idx];
+          if (!seedEmp) return null;
+          return {
+            company_id: company.id,
+            employee_id: emp.id,
+            ...seedEmp.review,
+          };
+        })
+        .filter((r): r is NonNullable<typeof r> => r !== null);
+
+      if (reviewRows.length > 0) {
+        const { error: revErr } = await supabase.from('performance_reviews').insert(reviewRows);
+        if (revErr) throw revErr;
+      }
     }
 
     if (profile) {

@@ -4,25 +4,32 @@ import {
   Check,
   Copy,
   Database,
+  FileText,
   Loader2,
   Moon,
   Palette,
+  ShieldCheck,
   Sparkles,
   Sun,
 } from 'lucide-react';
 import {
+  getLegalLabels,
   LanguageSwitcher,
+  LegalModal,
   useI18n,
   useTheme,
   WEB_APP_URL,
+  type LegalDocType,
 } from '@smarthr/shared';
 import { useWorkspace } from '../../context/WorkspaceContext';
 
 export const SettingsPage: React.FC = () => {
   const { t, lang } = useI18n();
+  const legal = getLegalLabels(lang);
   const { theme, setTheme, colorMode, setColorMode } = useTheme();
   const { profile, company, loadDemoData, updateCompanyProfile } = useWorkspace();
 
+  const [legalDoc, setLegalDoc] = useState<LegalDocType | null>(null);
   const [copied, setCopied] = useState(false);
   const [loadingDemo, setLoadingDemo] = useState(false);
   const [demoDone, setDemoDone] = useState(false);
@@ -37,13 +44,17 @@ export const SettingsPage: React.FC = () => {
   const appVersion =
     (typeof window !== 'undefined' &&
       (window as unknown as { smartHRDesktop?: { version?: string } }).smartHRDesktop?.version) ||
-    '1.0.9';
+    '1.0.11';
 
   async function handleCopyUrl() {
     if (!portalUrl) return;
-    await navigator.clipboard.writeText(portalUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(portalUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Ignore clipboard rejection
+    }
   }
 
   async function handleLoadDemo() {
@@ -370,6 +381,43 @@ export const SettingsPage: React.FC = () => {
           </div>
         </section>
       )}
+
+      {/* Legal: Privacy Policy & Terms of Use */}
+      <section className="hr-card p-6 space-y-3">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="w-4 h-4" style={{ color: 'var(--brand-primary)' }} />
+          <h2 className="text-base font-semibold" style={{ color: 'var(--text-primary)' }}>
+            {legal.switchToPrivacy} &amp; {legal.switchToTerms}
+          </h2>
+        </div>
+        <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+          {legal.privacySubtitle}
+        </p>
+        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          <button
+            type="button"
+            onClick={() => setLegalDoc('privacy')}
+            className="hr-btn-secondary px-4 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <ShieldCheck className="w-3.5 h-3.5" style={{ color: 'var(--brand-primary)' }} />
+            <span>{legal.switchToPrivacy}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setLegalDoc('terms')}
+            className="hr-btn-secondary px-4 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <FileText className="w-3.5 h-3.5" style={{ color: 'var(--brand-primary)' }} />
+            <span>{legal.switchToTerms}</span>
+          </button>
+        </div>
+      </section>
+
+      <LegalModal
+        docType={legalDoc}
+        onClose={() => setLegalDoc(null)}
+        onSwitchDoc={(next) => setLegalDoc(next)}
+      />
     </div>
   );
 };

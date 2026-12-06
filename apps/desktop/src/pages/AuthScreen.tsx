@@ -2,11 +2,14 @@ import React, { useState } from 'react';
 import { ArrowLeft, Building2, KeyRound, Loader2, Sparkles, User } from 'lucide-react';
 import {
   BrandLogo,
+  getLegalLabels,
   isSupabaseConfigured,
   LanguageSwitcher,
+  LegalModal,
   ThemeSwitcher,
   useI18n,
   type AccountRole,
+  type LegalDocType,
 } from '@smarthr/shared';
 import { useWorkspace } from '../context/WorkspaceContext';
 
@@ -15,7 +18,9 @@ interface AuthScreenProps {
 }
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onBackToWebsite }) => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const legal = getLegalLabels(lang);
+  const [legalDoc, setLegalDoc] = useState<LegalDocType | null>(null);
   const { signIn, signUp, resetPassword, enterDemoMode } = useWorkspace();
 
   const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
@@ -427,9 +432,36 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBackToWebsite }) => {
                 {t.common.demoModeBanner}
               </p>
             )}
+            <p className="text-[11px] text-center leading-relaxed pt-1" style={{ color: 'var(--text-muted)' }}>
+              {legal.consentPrefix}{' '}
+              <button
+                type="button"
+                onClick={() => setLegalDoc('privacy')}
+                className="underline font-semibold cursor-pointer"
+                style={{ color: 'var(--brand-primary)' }}
+              >
+                {legal.switchToPrivacy}
+              </button>{' '}
+              {legal.andWord}{' '}
+              <button
+                type="button"
+                onClick={() => setLegalDoc('terms')}
+                className="underline font-semibold cursor-pointer"
+                style={{ color: 'var(--brand-primary)' }}
+              >
+                {legal.switchToTerms}
+              </button>
+              .
+            </p>
           </div>
         </div>
       </main>
+
+      <LegalModal
+        docType={legalDoc}
+        onClose={() => setLegalDoc(null)}
+        onSwitchDoc={(next) => setLegalDoc(next)}
+      />
     </div>
   );
 };

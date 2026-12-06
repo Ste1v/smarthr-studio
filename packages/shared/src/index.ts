@@ -33,3 +33,9 @@ export { ErrorBoundary } from './components/ErrorBoundary';
 export { LiquidBackground } from './components/LiquidBackground';
 export { LiquidSplashIntro } from './components/LiquidSplashIntro';
 export { RubricBreakdownCard } from './components/RubricBreakdownCard';
+export {
+  LegalDocumentContent,
+  LegalModal,
+  getLegalLabels,
+  type LegalDocType,
+} from './components/LegalDocuments';

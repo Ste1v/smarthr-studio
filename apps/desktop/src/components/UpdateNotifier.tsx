@@ -5,8 +5,10 @@ import { useI18n } from '@smarthr/shared';
 const GRACE_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const WIN_FALLBACK_URL =
   'https://github.com/Ste1v/smarthr-studio/releases/latest/download/SmartHR-Studio-Setup.exe';
-const MAC_FALLBACK_URL =
+const MAC_ARM64_FALLBACK_URL =
   'https://github.com/Ste1v/smarthr-studio/releases/latest/download/SmartHR-Studio-arm64.dmg';
+const MAC_X64_FALLBACK_URL =
+  'https://github.com/Ste1v/smarthr-studio/releases/latest/download/SmartHR-Studio-x64.dmg';
 
 function isTrustedReleaseUrl(raw?: string): raw is string {
   if (!raw) return false;
@@ -63,6 +65,7 @@ export const UpdateNotifier: React.FC = () => {
 
     const currentVersion = desktopMeta.version;
     const isMac = desktopMeta.platform === 'darwin';
+    const isIntelMac = isMac && desktopMeta.arch === 'x64';
     let mounted = true;
 
     fetch('https://api.github.com/repos/Ste1v/smarthr-studio/releases/latest')
@@ -94,16 +97,17 @@ export const UpdateNotifier: React.FC = () => {
 
           const assets = data.assets || [];
           const preferredAsset = isMac
-            ? assets.find((a) => a.name?.endsWith('arm64.dmg')) ||
+            ? assets.find((a) => a.name?.endsWith(isIntelMac ? 'x64.dmg' : 'arm64.dmg')) ||
               assets.find((a) => a.name?.endsWith('.dmg'))
             : assets.find((a) => a.name?.endsWith('.exe'));
 
+          const macFallback = isIntelMac ? MAC_X64_FALLBACK_URL : MAC_ARM64_FALLBACK_URL;
           const candidateDownloadUrl = isTrustedReleaseUrl(preferredAsset?.browser_download_url)
             ? preferredAsset!.browser_download_url
             : isTrustedReleaseUrl(data.html_url)
               ? data.html_url
               : isMac
-                ? MAC_FALLBACK_URL
+                ? macFallback
                 : WIN_FALLBACK_URL;
 
           setUpdateInfo({
